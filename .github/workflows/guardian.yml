@@ -46,8 +46,21 @@ jobs:
             echo "A run is in progress or queued. Not dispatching."
             exit 0
           fi
-
-          # Don't dispatch if today already succeeded.
+          
+          # Ground truth (added 2026-11-29 after the duplicate ep-7 uploads):
+          # if an episode was already RECORDED today — a commit touched
+          # state.json — stand down, whatever the run conclusions say.
+          STATE_COMMITS=$(curl -sS \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/commits?path=state.json&since=${TODAY}T00:00:00Z&per_page=5" | jq 'length')
+          echo "state.json commits today: $STATE_COMMITS"
+          if [ "$STATE_COMMITS" -gt 0 ]; then
+            echo "Today's episode is already recorded (state.json committed). Not dispatching."
+            exit 0
+        fi
+        
+        # Don't dispatch if today already succeeded.
           if [ "$SUCCESS" -gt 0 ]; then
             echo "Today already succeeded. Not dispatching."
             exit 0
