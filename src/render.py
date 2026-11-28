@@ -38,10 +38,12 @@ async def _edge(text, out):
     await edge_tts.Communicate(text, VOICE, rate=RATE).save(out)
 
 _KOKORO = None
-def kokoro_tts(text, out_wav):
+def kokoro_tts(text, out_wav, speed_mul=1.0):
     """Kokoro-82M offline TTS (open weights). Near-human voice, $0, no network.
     Model files live in assets/voices/ (downloaded by the workflow; git-ignored
-    for size). Voice/speed via WS_KOKORO_VOICE / WS_KOKORO_SPEED."""
+    for size). Voice/speed via WS_KOKORO_VOICE / WS_KOKORO_SPEED. speed_mul
+    is the caller's deterministic per-unit variation (v6.3 voice work:
+    the base speed stays the locked 1.05; units vary ±3.5% around it)."""
     global _KOKORO
     import soundfile as sf
     if _KOKORO is None:
@@ -49,17 +51,20 @@ def kokoro_tts(text, out_wav):
         _KOKORO = Kokoro(os.path.join(ROOT, "assets", "voices", "kokoro-v1.0.onnx"),
                          os.path.join(ROOT, "assets", "voices", "voices-v1.0.bin"))
     samples, sr = _KOKORO.create(text, voice=os.environ.get("WS_KOKORO_VOICE", "am_michael"),
-                                 speed=float(os.environ.get("WS_KOKORO_SPEED", "1.05")), lang="en-us")
+                                 speed=float(os.environ.get("WS_KOKORO_SPEED", "1.05")) * speed_mul,
+                                 lang="en-us")
     sf.write(out_wav, samples, sr)
 
-def tts(text, out_base):
+def tts(text, out_base, speed_mul=1.0):
     """Returns path of the narration audio. Edge TTS first (free, no key);
-    Piper offline model as automatic fallback. WS_TTS=piper forces offline."""
+    Piper offline model as automatic fallback. WS_TTS=piper forces offline.
+    speed_mul only reaches the Kokoro path (the production engine); the
+    fallbacks keep their own fixed delivery."""
     engine = os.environ.get("WS_TTS", "kokoro")
     if engine == "kokoro":
         wav = out_base + ".wav"
         try:
-            kokoro_tts(text, wav)
+            kokoro_tts(text, wav, speed_mul)
             if os.path.getsize(wav) > 1000:
                 return wav
         except Exception as e:
