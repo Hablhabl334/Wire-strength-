@@ -37,6 +37,16 @@ def _subst(o):
     return o
 
 meta = _subst(raw_meta)
+# Published title (Task D): the skinny-guy identity formula - override
+# file first, formula generator second, bank title as fail-safe - wins
+# over the bank title everywhere downstream (upload, description,
+# state.json). See metadata.published_title; never fatal.
+try:
+    sys.path.insert(0, os.path.join(ROOT, "src"))
+    from metadata import published_title as _published_title
+    meta["title"] = _published_title(meta)
+except Exception as _e:
+    print("title resolution fell back to bank title:", str(_e)[:100])
 resolved_path = os.path.join(ROOT, "out", "_resolved.json")
 os.makedirs(os.path.dirname(resolved_path), exist_ok=True)
 json.dump(meta, open(resolved_path, "w"), indent=2)
