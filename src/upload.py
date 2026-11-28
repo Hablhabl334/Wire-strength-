@@ -5,7 +5,7 @@ Quota: one upload = 1600 units of the free 10,000/day. Hard gate below.
 """
 import json, os, sys, urllib.request, urllib.parse, urllib.error
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from metadata import build_description, build_tags
+from metadata import build_description, build_tags, published_title
 from compute_publish_at import compute_publish_at
 
 def publish_at():
@@ -52,7 +52,7 @@ def music_credit(meta):
 
 def upload(video_path, meta, thumb_path=None):
     tok = access_token()
-    body = {"snippet": {"title": meta["title"], "description": build_description(meta) + music_credit(meta),
+    body = {"snippet": {"title": published_title(meta), "description": build_description(meta) + music_credit(meta),
                         "tags": build_tags(meta), "categoryId": "17"},
             "status": {"privacyStatus": "private", "publishAt": publish_at(),
                        "selfDeclaredMadeForKids": False}}
