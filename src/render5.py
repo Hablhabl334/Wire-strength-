@@ -25,7 +25,7 @@ Upgrades over v3, from Habl's review + the deep top-8 measurements:
 - ANGLES: anim scenes can carry several pose sets ("angles") and switch
   camera angle every few phrases (side / front / back / 45 degrees).
 HUD, cards and TIMER scenes are inherited from render2/render3."""
-import json, math, os, re, subprocess, sys
+import json, math, os, re, subprocess, sys, zlib
 from collections import Counter
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -62,15 +62,29 @@ def _parse_bands(sub):
     not carry a usable scale (the chart is then simply not drawn)."""
     if not sub:
         return None
+    # v6.3: the bank writes most scales WITH their unit ('under 5 sec:',
+    # 'under 1 min:', 'under 35 cm:') and some ranges with a dash
+    # ('0-2:'). The original patterns demanded the colon right after the
+    # number, so 554 of 780 bignum subs failed to parse and the band
+    # steps, locked tease and route card silently never fired for those
+    # episodes. Allow one optional unit word before the colon and the
+    # dash range; genuinely prose subs still return None.
+    unit = r"(?:\s*(?:seconds?|secs?|minutes?|mins?|cm|mm|reps?|x))?"
     bands = []
     for seg in sub.split(" - "):
-        m = re.match(r"\s*under\s+(\d+)\s*:\s*(.+)", seg, re.I)
+        m = re.match(r"\s*under\s+(\d+)" + unit + r"\s*:\s*(.+)", seg, re.I)
         if m:
             bands.append((0, int(m.group(1)), m.group(2).strip())); continue
-        m = re.match(r"\s*(\d+)\s*to\s*(\d+)\s*:\s*(.+)", seg, re.I)
+        m = re.match(r"\s*(\d+)\s*to\s*(\d+)" + unit + r"\s*:\s*(.+)", seg, re.I)
         if m:
             bands.append((int(m.group(1)), int(m.group(2)), m.group(3).strip())); continue
-        m = re.match(r"\s*over\s+(\d+)\s*:\s*(.+)", seg, re.I)
+        m = re.match(r"\s*(\d+)\s*-\s*(\d+)" + unit + r"\s*:\s*(.+)", seg, re.I)
+        if m:
+            bands.append((int(m.group(1)), int(m.group(2)), m.group(3).strip())); continue
+        m = re.match(r"\s*over\s+(\d+)" + unit + r"\s*:\s*(.+)", seg, re.I)
+        if m:
+            bands.append((int(m.group(1)), None, m.group(2).strip())); continue
+        m = re.match(r"\s*(\d+)\s*(?:\+|\bplus\b)(?:\s*[a-z]+)?\s*:\s*(.+)", seg, re.I)
         if m:
             bands.append((int(m.group(1)), None, m.group(2).strip())); continue
         return None
@@ -117,9 +131,13 @@ def _draw_band_steps(d, bands, big_text):
         mx = int(x0 + (x1 - x0) * line_v / scale_max)
         d.polygon([(mx - 11, ty - 18), (mx + 11, ty - 18), (mx, ty - 3)], fill=GOLD)
 
-def _draw_stopwatch(d, cx, cy, r):
+def _draw_stopwatch(d, cx, cy, r, elapsed=None):
     """v6 device (L-sit video): a stopwatch face for a number that is
-    a time - white ring, tick marks, red hand, red crown button."""
+    a time - white ring, tick marks, red hand, red crown button.
+    v6.3: when elapsed is given the watch actually COUNTS (VERDICT
+    SS7.3 - the model's test dials count 0->3s, 0->10s on screen): the
+    hand sweeps with the card's elapsed time and the seconds show as
+    digits under the hub. elapsed=None keeps the static v6 look."""
     d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=WHITE, width=9)
     d.rectangle([cx - 15, cy - r - 30, cx + 15, cy - r + 2], fill=GREY)
     d.rounded_rectangle([cx - 36, cy - r - 54, cx + 36, cy - r - 28], 6, fill=(200, 60, 60))
@@ -127,11 +145,15 @@ def _draw_stopwatch(d, cx, cy, r):
         a = math.radians(k * 30)
         d.line([cx + (r - 18) * math.sin(a), cy - (r - 18) * math.cos(a),
                 cx + (r - 38) * math.sin(a), cy - (r - 38) * math.cos(a)], fill=GREY, width=5)
-    a = math.radians(50)
+    a = math.radians((elapsed % 60) * 6) if elapsed is not None else math.radians(50)
     d.line([cx, cy, cx + (r - 46) * math.sin(a), cy - (r - 46) * math.cos(a)], fill=(200, 60, 60), width=9)
     d.ellipse([cx - 13, cy - 13, cx + 13, cy + 13], fill=WHITE)
+    if elapsed is not None:
+        s = str(int(elapsed))
+        d.text((cx - d.textlength(s, font=F(54)) / 2, cy + int(r * 0.28)), s,
+               font=F(54), fill=WHITE)
 
-def card_image4(scene, reveal=99):
+def card_image4(scene, reveal=99, tt=None):
     im = Image.new("RGB", (W, H), DARK); d = ImageDraw.Draw(im)
     kind = scene["card"]
     if kind == "bignum":
@@ -139,7 +161,7 @@ def card_image4(scene, reveal=99):
         if reveal >= 1: d.text((146, 580), scene["label"], font=F(64), fill=WHITE)
         if reveal >= 1 and re.search(r"\bSEC\b|\bSECONDS?\b",
                                      (scene.get("big", "") + " " + scene.get("label", "")).upper()):
-            _draw_stopwatch(d, W - 350, 350, 140)
+            _draw_stopwatch(d, W - 350, 350, 140, elapsed=tt)
         if reveal >= 2:
             d.text((146, 680), scene.get("sub", ""), font=F(38, False), fill=GREY)
             bands = _parse_bands(scene.get("sub", ""))
@@ -420,6 +442,28 @@ def _manifest():
         _MANIFEST = {im["file"]: im for im in m["images"]}
     return _MANIFEST
 
+def _widen_pick(context, fam, exclude):
+    """Last-resort widening (mirrors the _auto_pick fix, 2026-11-27;
+    extended to _rotate 2026-11-28 after the ep 7 v6.3 proof leaked
+    two recent anatomy plates): when every same-role / same-family
+    candidate is in _RECENT, ANY fresh picture still beats repeating
+    one the last episodes showed. Least-used first, same family
+    preferred, anatomy plates last. Returns None only when the whole
+    fresh pool is spent - only then may a recent picture repeat."""
+    man = _manifest()
+    order = {f: i for i, f in enumerate(man)}
+    pool = [f for f, im in man.items()
+            if im.get("role") in ("still", "closeup", "cycle", "anatomy")
+            and f != exclude and f not in _RECENT and _USED[f] < 2]
+    if not pool:
+        return None
+    pool.sort(key=lambda f: (_USED[f],
+                             0 if man[f].get("family") == fam else 1,
+                             1 if man[f].get("role") == "anatomy" else 0,
+                             -(_score(f, context) if context else 0),
+                             order[f]))
+    return pool[0]
+
 def _rotate(asset, context=None):
     man = _manifest()
     if asset not in man:
@@ -451,6 +495,11 @@ def _rotate(asset, context=None):
                 _USED[pick] += 1
                 print(f"art rotation (recent): {asset} -> {pick}")
                 return pick
+        pick = _widen_pick(context, fam, asset)
+        if pick:
+            _USED[pick] += 1
+            print(f"art rotation (recent, widened): {asset} -> {pick}")
+            return pick
         _USED[asset] += 1
         return asset
     role, fam = man[asset].get("role"), man[asset].get("family")
@@ -464,6 +513,14 @@ def _rotate(asset, context=None):
     nonrecent = [f for f in cands if f not in _RECENT]
     if nonrecent:
         cands = nonrecent
+    if not nonrecent:
+        # The whole same-role pool aired recently (the ep 7 anatomy-
+        # plate leak): widen to any fresh picture before giving up.
+        pick = _widen_pick(context, fam, asset)
+        if pick:
+            _USED[pick] += 1
+            print(f"art rotation (widened): {asset} already used -> {pick}")
+            return pick
     if not cands:
         _USED[asset] += 1
         return asset
@@ -735,6 +792,143 @@ def _pop_paste(fr, layer, box, fade):
         crop.putalpha(a)
     fr.paste(crop, (x, y), crop)
 
+# ---------- v6.3: frame-verified model grammar (VERDICT.md) ----------
+# The full-catalog frame pass (29 videos, 16,026 frames) SUPERSEDED the
+# v6.1 two-video measurement: the model's dominant composition change
+# is a multi-frame blur-slide / blur-wipe, section turns take red
+# curtain/diagonal wipes, emphasis moments take white manga-burst
+# flashes, and demo poses change by ~3-frame crossfades with a dark
+# ghost. Hard cuts are the minority. The helpers below implement that
+# taxonomy (NO zoom anywhere - Habl's standing rule).
+def _dashed_rr(d, box, r, col, width=4, dash=26, gap=16):
+    """Dashed rounded-rectangle outline - the model's UNREVEALED card
+    treatment (VERDICT Gap 2: '?' + padlock + DASHED boxes, not blur).
+    PIL has no dashed primitive, so the outline path is sampled and
+    every other dash-length run of segments is drawn."""
+    x0, y0, x1, y1 = box
+    pts = []
+    def _line(ax, ay, bx, by, n=24):
+        for i in range(n):
+            pts.append((ax + (bx - ax) * i / n, ay + (by - ay) * i / n))
+    def _arc(cx, cy, a0, a1, n=10):
+        for i in range(n):
+            a = math.radians(a0 + (a1 - a0) * i / n)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    _line(x0 + r, y0, x1 - r, y0); _arc(x1 - r, y0 + r, -90, 0)
+    _line(x1, y0 + r, x1, y1 - r); _arc(x1 - r, y1 - r, 0, 90)
+    _line(x1 - r, y1, x0 + r, y1); _arc(x0 + r, y1 - r, 90, 180)
+    _line(x0, y1 - r, x0, y0 + r); _arc(x0 + r, y0 + r, 180, 270)
+    pts.append(pts[0])
+    dist = [0.0]
+    for i in range(1, len(pts)):
+        dist.append(dist[-1] + math.hypot(pts[i][0] - pts[i - 1][0],
+                                          pts[i][1] - pts[i - 1][1]))
+    for i in range(1, len(pts)):
+        if ((dist[i] + dist[i - 1]) / 2) % (dash + gap) < dash:
+            d.line([pts[i - 1], pts[i]], fill=col, width=width)
+
+def _trans_frame(a, b, u, slide=90):
+    """One frame of the model's default composition change (VERDICT
+    SS1): a directional blur-slide - the outgoing frame smears sideways
+    and blurs (peak blur mid-transition) while the incoming frame
+    sharpens into place. u in [0, 1]. Frames are overscanned ~5% so
+    the slide never opens a bare edge."""
+    from PIL import ImageFilter
+    big = (int(W * 1.05) + 2, int(H * 1.05) + 2)
+    r = 11 * math.sin(math.pi * u)
+    def prep(im, dx):
+        im2 = im.resize(big, Image.BICUBIC)
+        if r > 0.4:
+            im2 = im2.filter(ImageFilter.GaussianBlur(r))
+        canvas = Image.new("RGB", (W, H), DARK)
+        canvas.paste(im2, (dx - (big[0] - W) // 2, -(big[1] - H) // 2))
+        return canvas
+    return Image.blend(prep(a, -int(slide * u)),
+                       prep(b, int(slide * (1 - u))), u)
+
+def _wipe_frame(a, b, u):
+    """Red curtain wipe with a slanted edge (VERDICT SS1: red
+    curtain/diagonal wipes at section turns). The curtain sweeps in
+    over the outgoing frame, then sweeps out to reveal the incoming."""
+    fr = (a if u < 0.5 else b).copy()
+    d = ImageDraw.Draw(fr)
+    slant = 260
+    edge = -slant + (W + 2 * slant) * (u * 2 if u < 0.5 else (u - 0.5) * 2)
+    if u < 0.5:
+        d.polygon([(0, 0), (edge + slant, 0), (edge, H), (0, H)], fill=(200, 30, 26))
+    else:
+        d.polygon([(edge + slant, 0), (W, 0), (W, H), (edge, H)], fill=(200, 30, 26))
+    return fr
+
+def _draw_burst(fr, cx, cy, inten):
+    """White manga-burst flash (VERDICT SS1: radiating-line flashes at
+    emphasis moments). inten 0..1 scales length and brightness."""
+    if inten <= 0.02:
+        return
+    d = ImageDraw.Draw(fr)
+    c = int(255 * inten)
+    for k in range(16):
+        ang = 2 * math.pi * k / 16 + (0.13 if k % 2 else 0.0)
+        ln = (260 + (k % 4) * 90) * (0.35 + 0.65 * inten)
+        d.line([cx, cy, cx + ln * math.cos(ang), cy + ln * math.sin(ang)],
+               fill=(c, c, c), width=6)
+
+_FLASH_SEEN = set()
+_FLASH_MAX = 4
+def _flash_fact(fr, scene_idx, at, cx, cy, inten):
+    """Burst flashes stay SPARING (the model flashes a handful of
+    times per video): only the first _FLASH_MAX fact-card arrivals of
+    the episode flash; later arrivals just fade in as before."""
+    key = (scene_idx, at)
+    if key not in _FLASH_SEEN:
+        if len(_FLASH_SEEN) >= _FLASH_MAX:
+            return
+        _FLASH_SEEN.add(key)
+    _draw_burst(fr, cx, cy, inten)
+
+def _cite_n(cite):
+    """Sample size carried by a citation's pill text ('n=522',
+    'n=139,691'), or None when the pill carries none."""
+    if not cite:
+        return None
+    m = re.search(r"\bn\s*=\s*([\d,]+)", cite.get("pill", ""))
+    return int(m.group(1).replace(",", "")) if m else None
+
+def _draw_people(d, x, y, n, cols=12, rows=3):
+    """GAP 8 pictogram (VERDICT): a study's sample size as an array of
+    little people - the model's people-icon stat charts. The 36-cell
+    grid is symbolic: every cell fills when n >= 36; for a smaller n
+    the first n cells fill and the rest stay dark outlines."""
+    total = cols * rows
+    filled = total if n >= total else max(0, n)
+    for i in range(total):
+        gx, gy = x + (i % cols) * 19, y + (i // cols) * 31
+        if i < filled:
+            d.ellipse([gx + 3, gy, gx + 13, gy + 10], fill=GOLD)
+            d.rounded_rectangle([gx + 1, gy + 12, gx + 15, gy + 27], 5, fill=GOLD)
+        else:
+            d.ellipse([gx + 3, gy, gx + 13, gy + 10], outline=(70, 70, 76), width=2)
+            d.rounded_rectangle([gx + 1, gy + 12, gx + 15, gy + 27], 5,
+                                outline=(70, 70, 76), width=2)
+
+def _draw_test_timer(fr, elapsed):
+    """The model's test dial (VERDICT SS7.3): a circular timer that
+    COUNTS UP on screen while the viewer performs the opening test -
+    white ring, sweeping cyan arc, big seconds in the middle. The
+    follow-along timer block (render2) already counts its phases down;
+    this is the missing piece, the count-up dial over the test scene."""
+    cx, cy, r = 700, 176, 80
+    d = ImageDraw.Draw(fr)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(10, 10, 12), outline=WHITE, width=6)
+    frac = (elapsed % 60) / 60.0
+    if frac > 0:
+        d.arc([cx - r, cy - r, cx + r, cy + r], start=-90,
+              end=-90 + 360 * frac, fill=CYAN, width=10)
+    s = str(int(elapsed))
+    d.text((cx - d.textlength(s, font=F(62)) / 2, cy - 40), s, font=F(62), fill=WHITE)
+    t = "SEC"
+    d.text((cx - d.textlength(t, font=F(22)) / 2, cy + 30), t, font=F(22), fill=GREY)
+
 def draw_beats(fr, beats, j, scene_idx=None, tt=None, bounds=None):
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer, "RGBA")
@@ -746,8 +940,9 @@ def draw_beats(fr, beats, j, scene_idx=None, tt=None, bounds=None):
         if kind == "fact":
             cited = (_EP_CITE is not None and scene_idx == _EP_CITE_SCENE
                      and b.get("at", 0) == _EP_CITE_AT and b.get("title") == _EP_CITE_TITLE)
+            n_pic = _cite_n(_EP_CITE) if cited else None
             w_ = 860
-            h_ = 452 if cited else 300
+            h_ = (560 if n_pic else 452) if cited else 300
             x, y = _beat_xy(pos, w_, h_)
             d.rounded_rectangle([x, y, x + w_, y + h_], 18, fill=(18, 18, 18, 240), outline=GOLD, width=3)
             d.text((x + 28, y + 22), b.get("title", ""), font=F(fit_size(b.get("title", ""), 46, w_ - 56)), fill=GOLD)
@@ -767,7 +962,25 @@ def draw_beats(fr, beats, j, scene_idx=None, tt=None, bounds=None):
                 d.text((x + 28, cy + 68), sub, font=F(fit_size(sub, 25, w_ - 56, False), False), fill=GREY)
                 d.text((x + 28, cy + 100), _EP_CITE["finding"],
                        font=F(fit_size(_EP_CITE["finding"], 28, w_ - 56, False), False), fill=GOLD)
+                if n_pic:
+                    # GAP 8 (VERDICT): the sample size as a people-icon
+                    # array under the finding - the model's pictogram
+                    # stat charts. Cards whose citation carries no n
+                    # keep the old shape unchanged.
+                    py = y + 442
+                    _draw_people(d, x + 28, py, n_pic)
+                    d.text((x + 286, py + 4), f"n = {n_pic:,}", font=F(44), fill=GOLD)
+                    d.text((x + 286, py + 58), "PEOPLE IN THE STUDY",
+                           font=F(24, False), fill=GREY)
             _pop_paste(fr, layer, (x, y, w_, h_), _beat_fade(age))
+            if age is not None and age < 0.125:
+                # Measured burst span (VERDICT strips, v06 @262.9s):
+                # ~4 frames at 30fps total - 2 full-white + ~2 decaying.
+                # At our 8fps generation that is exactly the arrival
+                # frame; a longer window smeared the flash to ~11
+                # output frames, ~3x the model's.
+                _flash_fact(fr, scene_idx, b.get("at", 0), x + w_ // 2,
+                            y + h_ // 2, 1 - 0.35 * (age / 0.125))
             continue
         if kind == "chip":
             t = b["text"]; w_ = int(probe.textlength(t, font=F(40))) + 56; h_ = 84
@@ -858,33 +1071,142 @@ def _speech_units(phs):
     flush()
     return units
 
+# ---------- v6.3 voice naturalness (Task E, measured first) ----------
+# VOICE_CHECK.md measured the robotic tells, ranked: (1) our pause
+# after EVERY sentence was a fixed 0.50s (SD 0.00) while the model's
+# narrator pauses median 0.18-0.38s with a wide spread; (2) our
+# sentence-rate CV was 0.12 vs his 0.18-0.24 at a fixed 1.05 speed;
+# (3) his delivery PUNCHES hooks/imperatives (intensity + pitch lift)
+# while ours is level; (4) ~half his sentence gaps carry an audible
+# breath, ours were digital silence. The upgrades below are all
+# deterministic (crc32-seeded by the unit text - same input, same
+# output, no runtime AI) and keep the am_michael identity and the
+# locked music mix untouched.
+_IMPERATIVES = {"sit", "stand", "hold", "lift", "grab", "hang", "stop",
+                "look", "count", "squeeze", "brace", "push", "pull",
+                "keep", "drop", "bend", "lock", "breathe", "try", "test",
+                "remember", "watch", "listen", "start", "stay", "feel",
+                "notice", "check", "take", "press", "reach", "step",
+                "lean", "tuck", "flex", "raise", "lower", "grip",
+                "pinch", "curl", "point", "land", "jump"}
+
+def _is_emphasis(text):
+    """Heuristic DRIVE detection: a speech unit is a punched line when
+    it is a short imperative, a number reveal, ends in '!', or carries
+    a shouted (all-caps) word."""
+    t = text.strip()
+    words = t.split()
+    if not words:
+        return False
+    if t.endswith("!"):
+        return True
+    if re.search(r"\b(?:\d+|ten|twenty|thirty|forty|fifty|sixty|five|fifteen)"
+                 r"\s*(?:seconds?|secs?|minutes?|mins?|reps?)\b", t, re.I):
+        return True
+    if any(len(w) >= 3 and w.isupper() for w in words):
+        return True
+    if len(words) <= 9:
+        first = re.sub(r"[^A-Za-z']", "", words[0]).lower()
+        if first in _IMPERATIVES:
+            return True
+    return False
+
+def _unit_rand(text, salt=0):
+    """Deterministic 0..1 from the unit text (crc32 - Python's hash()
+    is salted per process and would break reproducibility)."""
+    return (zlib.crc32(text.encode("utf-8"), salt) % 10000) / 10000.0
+
+def _pitch_lift(wav, out_wav, factor=1.03):
+    """+3% pitch at the same duration for emphasis units (Kokoro has
+    no pitch control): asetrate raises pitch and speed together,
+    atempo restores the duration. Any failure returns the original."""
+    try:
+        run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-af",
+             f"asetrate={int(24000 * factor)},aresample=24000,atempo={1 / factor:.4f}",
+             out_wav])
+        if os.path.exists(out_wav) and os.path.getsize(out_wav) > 1000:
+            return out_wav
+    except Exception:
+        pass
+    return wav
+
+def _breath(seed_text, seconds=0.3):
+    """A short, quiet synthesized breath: band-limited noise (400Hz-
+    3.5kHz) under a smooth in-out envelope, RMS-normalised to 1 - the
+    caller scales it to ~-26 dB under the voice. Deterministic."""
+    rng = np.random.default_rng(zlib.crc32(seed_text.encode("utf-8"), 77))
+    n = int(seconds * SR)
+    noise = rng.standard_normal(n).astype(np.float32)
+    X = np.fft.rfft(noise)
+    freqs = np.fft.rfftfreq(n, 1 / SR)
+    X[(freqs < 400) | (freqs > 3500)] = 0
+    b = np.fft.irfft(X, n).astype(np.float32)
+    b *= np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    rms = float(np.sqrt(np.mean(b ** 2))) or 1.0
+    return b / rms
+
 def scene_audio(phs, tmp, tag, lead_pause=0.0):
     """Returns (wav_path, phrase_bounds, total). The VOICE speaks in
-    complete sentences (see _speech_units) with one real pause between
-    sentences; the display-phrase bounds are interpolated inside each
-    sentence by word share, so on-screen text, beats and picture swaps
-    keep their timing while the narration never stops mid-sentence."""
+    complete sentences (see _speech_units); the display-phrase bounds
+    are interpolated inside each sentence by word share, so on-screen
+    text, beats and picture swaps keep their timing while the
+    narration never stops mid-sentence. v6.3: per-unit speed micro-
+    variation, emphasis shaping (firmer + louder + pitch-lifted
+    punched lines), per-joint pause variation and breaths at natural
+    joints - see the Task E block above."""
     units = _speech_units(phs)
-    uwavs = [tts(t, os.path.join(tmp, f"{tag}_u{k}")) for k, (t, _) in enumerate(units)]
+    uwavs, emps, gains = [], [], []
+    for k, (t, _) in enumerate(units):
+        emp = _is_emphasis(t)
+        delta = (_unit_rand(t) - 0.5) * 0.07            # speed ±3.5%
+        mul = 1.0 + delta + (0.03 if emp else 0.0)      # punched: firmer
+        w = tts(t, os.path.join(tmp, f"{tag}_u{k}"), speed_mul=mul)
+        if emp:
+            w = _pitch_lift(w, os.path.join(tmp, f"{tag}_u{k}_p.wav"))
+        uwavs.append(w); emps.append(emp)
+        gains.append(1.26 if emp else 1.0 + (_unit_rand(t, 5) - 0.5) * 0.09)
     udurs = [dur(w) for w in uwavs]
-    UGAP = 0.5
-    total = lead_pause + sum(udurs) + UGAP * max(0, len(units) - 1)
+    # Per-joint pauses (measured tell #1): base ~0.42s varied ±0.18 by
+    # the unit's seed, +0.18 after a punched or long line - a spread
+    # like the model's (median ~0.3s, tails to ~0.85s), never a constant.
+    gaps = []
+    for k in range(len(units) - 1):
+        g = 0.42 + (_unit_rand(units[k][0], 9) - 0.5) * 0.36
+        if emps[k] or len(units[k][0].split()) >= 14:
+            g += 0.18
+        gaps.append(round(min(0.85, max(0.2, g)), 3))
+    total = lead_pause + sum(udurs) + sum(gaps)
+    # decode every unit once (breath level keys off the voice's RMS)
+    decoded = []
+    for w in uwavs:
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", w, "-f", "f32le", "-ac", "1",
+                              "-ar", str(SR), "-"], capture_output=True).stdout
+        decoded.append(np.frombuffer(raw, dtype=np.float32))
+    rms_ref = float(np.median([np.sqrt(np.mean(v ** 2)) for v in decoded if len(v)] or [0.1]))
     track = np.zeros(int(total * SR) + SR // 2, dtype=np.float32)
     bounds = [0.0] * (len(phs) + 1)
     bounds[0] = lead_pause
     t = lead_pause
-    for k, ((utext, idxs), w) in enumerate(zip(units, uwavs)):
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", w, "-f", "f32le", "-ac", "1",
-                              "-ar", str(SR), "-"], capture_output=True).stdout
-        v = np.frombuffer(raw, dtype=np.float32)
-        s0 = int(t * SR); track[s0:s0 + len(v)] += v[:max(0, len(track) - s0)]
+    for k, ((utext, idxs), v) in enumerate(zip(units, decoded)):
+        # breath at natural joints: before a punched line, after a
+        # long line, or at the scene head when the lead pause has room
+        breath_due = (emps[k] or (k > 0 and len(units[k - 1][0].split()) >= 14)
+                      or (k == 0 and lead_pause >= 0.46))
+        if breath_due:
+            b = _breath(utext) * (rms_ref * 0.05)
+            b0 = int((t - 0.07 - len(b) / SR) * SR)
+            if b0 >= 0:
+                track[b0:b0 + len(b)] += b[:max(0, len(track) - b0)]
+        s0 = int(t * SR); track[s0:s0 + len(v)] += (v * gains[k])[:max(0, len(track) - s0)]
         wcounts = [max(1, len(phs[j].split())) for j in idxs]
         wtot = sum(wcounts); acc = 0
         for m, j in enumerate(idxs):
             bounds[j] = t + udurs[k] * acc / wtot
             acc += wcounts[m]
-        t += udurs[k] + (UGAP if k < len(units) - 1 else 0.0)
+        t += udurs[k] + (gaps[k] if k < len(units) - 1 else 0.0)
         bounds[idxs[-1] + 1] = t
+    print(f"voice scene {tag}: {len(units)} units, {sum(emps)} emphasis, "
+          f"gaps {min(gaps) if gaps else 0:.2f}-{max(gaps) if gaps else 0:.2f}s")
     out = os.path.join(tmp, f"{tag}_full.wav")
     p = subprocess.run(["ffmpeg", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-",
                         "-c:a", "pcm_s16le", out], input=track.tobytes(), capture_output=True)
@@ -1090,29 +1412,47 @@ def narrated_frames(script, scene, tmp, idx, tag=None, scene_idx=None):
     fdir = os.path.join(tmp, f"ff{ftag}"); os.makedirs(fdir, exist_ok=True)
     pp_cache = [phrase_png(ph) for ph in phs]
     glow_cache = [glow_overlay(k / FPS_A) for k in range(20)]
+    prev_swap_img = None
+    prev_swap_key = None
     n_items = len(scene.get("lines", scene.get("layers", []))) or 3
     for fi in range(int(total * FPS_A)):
         tt = fi / FPS_A
         j = max(0, int(np.searchsorted(bounds, tt, side="right") - 1))
         if is_card:
             reveal = 1 + int((j / max(1, len(phs))) * (n_items + 1))
-            fr = card_image4(scene, reveal)
+            fr = card_image4(scene, reveal, tt=tt)
         else:
             sway = int(3 * math.sin(2 * math.pi * tt / 3.2))
             fr = Image.new("RGB", (W, H), DARK)
             # v5: the main picture swaps when a swap beat is reached.
-            # v6.1: the swap is a HARD CUT - pixel analysis of the model
-            # showed no blur, no flash, no fade between poses, ever.
+            # v6.1 made the swap a HARD CUT on a two-video pixel read;
+            # SUPERSEDED by the full-catalog frame pass (VERDICT SS1):
+            # composition changes are blur-slides. Within a segment one
+            # smeared mid-frame bridges the two pictures; the full
+            # multi-frame slide happens between segments, at assembly.
             cur = current_swap(beats, j, scene["asset"])
-            fr.paste(swap_cache.get(cur, base_art), (sway, 0))
+            img_now = swap_cache.get(cur, base_art)
+            if prev_swap_img is not None and cur != prev_swap_key:
+                img_now = _trans_frame(prev_swap_img, img_now, 0.5, slide=70)
+            fr.paste(img_now, (sway, 0))
+            prev_swap_img = swap_cache.get(cur, base_art)
+            prev_swap_key = cur
             g = glow_cache[fi % 20]; fr.paste(g, (0, 0), g)
-        if tt < 0.4:
-            # v6.1: scenes fade IN from black over ~0.4s (the model's
-            # new content fades/scales in, in place - the cut itself
-            # stays hard, the arrival is soft).
-            fr = Image.blend(Image.new("RGB", (W, H), DARK), fr, max(0.0, tt / 0.4))
+        # NO scene fade-in (v6.3, measured): v6.1 put a 0.4s fade-in
+        # from black here from the old two-video read; the full-
+        # catalog strips (VERDICT S1) show NO from-black scene fade in
+        # the model - the incoming composition sharpens inside the
+        # ~4-frame blur-slide. A 0.15s fade tail was tried and
+        # measured on the ep 7 proof: it stretched red-wipe events to
+        # a 10-frame MAD span vs the model's 4-5. Removed - the
+        # assembly transition IS the arrival, exactly like the model.
         draw_beats(fr, draw_beat_list, j, scene_idx=idx if scene_idx is None else scene_idx,
                    tt=tt, bounds=bounds)
+        if not is_card and (idx if scene_idx is None else scene_idx) == 0:
+            # v6.3: the opening test carries the model's counting dial
+            # (VERDICT SS7.3). Elapsed runs continuously across a
+            # scene-0 split via _timer_from (set by _scene0_parts).
+            _draw_test_timer(fr, tt + scene.get("_timer_from", 0.0))
         if j in focus:
             _part, _px, _py = focus[j]
             _draw_focus(fr, _part, _px + (0 if is_card else sway), _py, tt, age=tt - bounds[j])
@@ -1153,15 +1493,23 @@ def anim_frames(script, scene, tmp, idx, tag=None):
     hud_im = hud5(script, scene, scene.get("check", 0))
     pp_cache = [phrase_png(ph) for ph in phs]
     fdir = os.path.join(tmp, f"af{ftag}"); os.makedirs(fdir, exist_ok=True)
+    prev_pose = None
+    prev_pkey = None
     for fi in range(int(total * FPS_A)):
         tt = fi / FPS_A
         j = max(0, int(np.searchsorted(bounds, tt, side="right") - 1))
         si = (j // every) % len(sets)
         s = sets[si]; sq = seqs[si]
-        pose = s[sq[int(tt / (cycle / len(sq))) % len(sq)]]
+        step_i = int(tt / (cycle / len(sq))) % len(sq)
+        pose = s[sq[step_i]]
         fr = pose.copy()
-        if tt < 0.4:
-            fr = Image.blend(Image.new("RGB", (W, H), DARK), fr, max(0.0, tt / 0.4))
+        if prev_pose is not None and (si, sq[step_i]) != prev_pkey:
+            # v6.3 POSE CROSSFADE (VERDICT SS1): a pose change inside a
+            # demo dissolves through a dark ghost of the old pose
+            # (~3 frames in the model; at our 8fps generation one
+            # blended frame is the equivalent) instead of hard-swapping.
+            fr = Image.blend(prev_pose.point(lambda v: int(v * 0.45)), pose, 0.55)
+        prev_pose, prev_pkey = pose, (si, sq[step_i])
         draw_beats(fr, scene.get("beats", []), j, tt=tt, bounds=bounds)
         if tt >= scene.get("lead_pause", 0.0):
             pp = pp_cache[j]; fr.paste(pp, (0, 830), pp)
@@ -1222,27 +1570,41 @@ def roadmap_image(script, current, final=False):
     d.rectangle([0, 800, W, 900], fill=(24, 24, 28))
     for x in range(40, W - 120, 180):
         d.rectangle([x, 844, x + 100, 856], fill=(200, 200, 200))
-    stage = 2 if final else (0 if current <= 0 else 1)
+    # v6.3 PROGRESSIVE REVEAL (VERDICT Gap 2): a stop is revealed once
+    # its section has arrived; the LAST stop reveals only on the final
+    # map. Unrevealed signs are dashed-outline cards carrying a big
+    # '?' and a padlock - the model's exact treatment ('?' + padlock
+    # + dashed boxes), never blur. (v6 showed every name from the
+    # first map, dimmed; only the last sign carried the '?'.)
+    stops = [0, 1, max(0, n - 1)]
     signs = [
-        (items[0] if n > 0 else "", "FIRST", RED, True),
-        (items[1] if n > 1 else "", "THEN", (255, 140, 0), stage >= 1),
-        (items[-1] if n > 0 else "", "LAST", CYAN, final),
+        (items[0] if n > 0 else "", "FIRST", RED),
+        (items[1] if n > 1 else "", "THEN", (255, 140, 0)),
+        (items[-1] if n > 0 else "", "LAST", CYAN),
     ]
     sw_, sh_, gap_ = 500, 210, 110
     total_w = 3 * sw_ + 2 * gap_
     x0 = (W - total_w) // 2
     sy = 400
-    for k, (name, tag, col, lit) in enumerate(signs):
+    for k, (name, tag, col) in enumerate(signs):
         x = x0 + k * (sw_ + gap_)
         d.rectangle([x + sw_ // 2 - 9, sy + sh_, x + sw_ // 2 + 9, 806], fill=(110, 110, 116))
-        oc = col if lit else (90, 90, 96)
-        d.rounded_rectangle([x, sy, x + sw_, sy + sh_], 18, fill=(14, 14, 16),
-                            outline=oc, width=5 if lit else 3)
+        revealed = final or (k < 2 and stops[k] <= current)
+        if revealed:
+            d.rounded_rectangle([x, sy, x + sw_, sy + sh_], 18, fill=(14, 14, 16),
+                                outline=col, width=5)
+        else:
+            d.rounded_rectangle([x, sy, x + sw_, sy + sh_], 18, fill=(14, 14, 16))
+            _dashed_rr(d, [x, sy, x + sw_, sy + sh_], 18, (110, 110, 118))
         tw = d.textlength(tag, font=F(30))
-        d.text((x + (sw_ - tw) / 2, sy - 52), tag, font=F(30), fill=col if lit else GREY)
-        if k == 2 and not final:
+        d.text((x + (sw_ - tw) / 2, sy - 52), tag, font=F(30), fill=col if revealed else GREY)
+        if not revealed:
             q = "?"
-            d.text((x + (sw_ - d.textlength(q, font=F(120))) / 2, sy + 34), q, font=F(120), fill=(90, 90, 96))
+            d.text((x + (sw_ - d.textlength(q, font=F(104))) / 2, sy + 16), q,
+                   font=F(104), fill=(120, 120, 128))
+            lx = x + sw_ // 2
+            d.arc([lx - 20, sy + 146, lx + 20, sy + 178], 180, 360, fill=GOLD, width=6)
+            d.rounded_rectangle([lx - 30, sy + 160, lx + 30, sy + 196], 7, fill=GOLD)
         else:
             size = fit_size(name, 54, sw_ - 48)
             words = name.split(); lines, ln = [], ""
@@ -1256,13 +1618,13 @@ def roadmap_image(script, current, final=False):
             ly = sy + (sh_ - len(lines[:2]) * (size + 10)) // 2
             for L in lines[:2]:
                 d.text((x + (sw_ - d.textlength(L, font=F(size))) / 2, ly), L,
-                       font=F(size), fill=WHITE if lit else GREY)
+                       font=F(size), fill=WHITE)
                 ly += size + 10
         if k < 2:
             ch = ">>>"
             d.text((x + sw_ + (gap_ - d.textlength(ch, font=F(44))) / 2, sy + sh_ // 2 - 26),
                    ch, font=F(44), fill=GREY)
-        if lit and (final or k < stage):
+        if revealed and (final or stops[k] < current):
             d.ellipse([x + sw_ // 2 - 26, sy + sh_ + 118, x + sw_ // 2 + 26, sy + sh_ + 170], fill=CYAN)
             ck = "✓"
             d.text((x + sw_ // 2 - d.textlength(ck, font=F(36)) / 2, sy + sh_ + 124),
@@ -1320,7 +1682,30 @@ def _route_rows(script, bands):
                      [(200, 60, 60), GOLD, CYAN][min(i, 2)]))
     return rows
 
-def tease_image(script, bands, check):
+def _draw_subscribe(d, sub, cursor=None):
+    """GAP 4 drawn device (VERDICT): a drawn SUBSCRIBE pill - the
+    model's placement is the locked-results card itself (their video
+    10 draws the button into that card and a cursor clicks it). States:
+    ask (red), press (darker, shrunk), done (grey SUBSCRIBED)."""
+    pw_, ph_ = 420, 88
+    px0, py0 = (W - pw_) // 2, 884
+    if sub == "done":
+        fillc, txt = (74, 74, 78), "SUBSCRIBED ✓"
+    elif sub == "press":
+        fillc, txt = (168, 22, 18), "SUBSCRIBE"
+        px0 += 7; py0 += 5; pw_ -= 14; ph_ -= 10
+    else:
+        fillc, txt = (226, 30, 24), "SUBSCRIBE"
+    d.rounded_rectangle([px0, py0, px0 + pw_, py0 + ph_], ph_ // 2, fill=fillc)
+    fnt = F(42)
+    tw = d.textlength(txt, font=fnt)
+    d.text((px0 + (pw_ - tw) / 2, py0 + (ph_ - 54) / 2 + 3), txt, font=fnt, fill=WHITE)
+    if cursor:
+        cxp, cyp = cursor
+        pts = [(0, 0), (0, 52), (14, 38), (22, 58), (30, 54), (22, 34), (39, 34)]
+        d.polygon([(cxp + a, cyp + b) for a, b in pts], fill=WHITE, outline=(0, 0, 0))
+
+def tease_image(script, bands, check, sub=None, cursor=None):
     """GAP 7 locked tease: the viewer's full breakdown, shown blurred
     under a padlock right after the number - the payoff is promised,
     withheld, and paid by the route card at the end."""
@@ -1348,21 +1733,55 @@ def tease_image(script, bands, check):
     d.rectangle([cx - 6, cy + 34, cx + 6, cy + 62], fill=(10, 10, 12))
     t = "LOCKED - YOUR ROUTE UNLOCKS AT THE END"
     d.text(((W - d.textlength(t, font=F(36))) / 2, y + 56), t, font=F(36), fill=GOLD)
+    # v6.3 (VERDICT Gap 2): each locked row also carries the model's
+    # crisp '?' - the reveal grammar is '?' + padlock + dashed. The
+    # blur stays on these rows only because they ARE the withheld
+    # breakdown itself; the '?' rides sharp on top of it.
+    for i in range(len(bands)):
+        ry = 300 + i * 148
+        d.text((W - 300 - 92, ry + 22), "?", font=F(68), fill=GOLD)
+    if sub:
+        _draw_subscribe(d, sub, cursor)
     hud_im = hud5(script, {"section": "THE NUMBER", "check": check}, check)
     im.paste(hud_im, (0, 0), hud_im)
     return im
 
 def tease_segment(script, bands, check, tmp):
-    ip = os.path.join(tmp, "tease.png")
-    tease_image(script, bands, check).save(ip)
     line = ("That number is only the headline. Your full breakdown stays "
             "locked until the end. Finish the map, and I will show you "
             "exactly what your number means - and your first move.")
     wav = tts(line, os.path.join(tmp, "tease"))
     dd = dur(wav) + 0.6
+    # v6.3: frame-generated (was a static loop) so the drawn SUBSCRIBE
+    # pill can be clicked by the drawn cursor mid-segment: the pill
+    # appears at 45% of the line, the cursor glides in and presses it
+    # (~70%), and it flips to grey SUBSCRIBED for the rest.
+    base = tease_image(script, bands, check)
+    fdir = os.path.join(tmp, "teasef"); os.makedirs(fdir, exist_ok=True)
+    start = (int(W * 0.80), int(H * 0.99))
+    target = (W // 2 + 34, 918)
+    for fi in range(int(dd * FPS_A)):
+        tt = fi / FPS_A
+        u = tt / dd
+        fr = base.copy()
+        if u >= 0.45:
+            if u < 0.68:
+                sub = "ask"
+                e = (u - 0.45) / 0.23
+                e = 1 - (1 - e) ** 3
+                cur = (int(start[0] + (target[0] - start[0]) * e),
+                       int(start[1] + (target[1] - start[1]) * e))
+            elif u < 0.76:
+                sub, cur = "press", target
+            else:
+                sub = "done"
+                cur = (target[0] + 110, target[1] + 84) if u < 0.88 else None
+            _draw_subscribe(ImageDraw.Draw(fr), sub, cur)
+        fr.save(os.path.join(fdir, f"f{fi:04d}.png"))
     seg = os.path.join(tmp, "tease.mp4")
-    run(["ffmpeg", "-y", "-loop", "1", "-framerate", "30", "-i", ip, "-i", wav,
-         "-t", f"{dd:.2f}", "-vf", "format=yuv420p", "-c:v", "libx264", "-c:a", "aac", seg])
+    run(["ffmpeg", "-y", "-framerate", str(FPS_A), "-i", os.path.join(fdir, "f%04d.png"),
+         "-i", wav, "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-c:a", "aac",
+         "-af", f"apad=pad_dur={dd:.2f}", "-t", f"{dd:.2f}", seg])
     print(f"tease segment: {dd:.1f}s")
     return seg, dd
 
@@ -1411,6 +1830,10 @@ def route_image(script, bands, check, section, active=None, done=frozenset(),
             d.rounded_rectangle([220, y, W - 220, y + 150], 16,
                                 fill=(15, 15, 18), outline=(46, 46, 52), width=2)
             bar_c, rng_c, lab_c, rte_c = _dimc(col, 0.35), _dimc(col, 0.5), (95, 95, 95), (115, 115, 115)
+            # v6.3 (VERDICT Gap 2): a row the voice has not reached yet
+            # reads as locked - a dim '?' sits just left of its ladder.
+            d.text((W - 272 - (n * 26 + (n - 1) * 9) - 84, y + 44), "?",
+                   font=F(56), fill=(92, 92, 100))
         d.rectangle([220, y + 10, 234, y + 140], fill=bar_c)
         d.text((272, y + 16), rng, font=F(46), fill=rng_c)
         d.text((272, y + 76), lab, font=F(30), fill=lab_c)
@@ -1460,8 +1883,6 @@ def route_segment(script, bands, check, section, tmp):
         glow = min(1.0, (tt - bounds[j]) / 0.25) if active is not None else 1.0
         fr = route_image(script, bands, check, section,
                          active=active, done=done, glow=glow, lit_all=False)
-        if tt < 0.4:
-            fr = Image.blend(Image.new("RGB", (W, H), DARK), fr, max(0.0, tt / 0.4))
         fr.save(os.path.join(fdir, f"f{fi:04d}.png"))
     seg = os.path.join(tmp, "route.mp4")
     run(["ffmpeg", "-y", "-framerate", str(FPS_A), "-i", os.path.join(fdir, "f%04d.png"),
@@ -1670,6 +2091,10 @@ def _scene0_parts(scene, tmp):
     A["beats"] = _remap(scene.get("beats", []), "A")
     B["beats"] = _remap(scene.get("beats", []), "B")
     B.pop("lead_pause", None)
+    # v6.3: the scene-0 counting dial must not restart at the split -
+    # part B's elapsed continues from part A's measured end.
+    A["_timer_from"] = 0.0
+    B["_timer_from"] = ends[k - 1]
     print(f"scene 0 split: {total:.1f}s -> A {ends[k - 1]:.1f}s + "
           f"B {total - ends[k - 1] - 0.5:.1f}s (sentence {k}/{len(units)})")
     return [A, B]
@@ -1702,6 +2127,122 @@ def _render_scene(script, sc, tmp, idx, tag, scene_idx=None):
         return anim_frames(script, sc, tmp, idx, tag=tag)
     return narrated_frames(script, sc, tmp, idx, tag=tag, scene_idx=scene_idx)
 
+def _concat_plain(segs, tmp, body):
+    """The pre-v6.3 assembly: every segment normalised and concatenated
+    with hard cuts. Kept as the fallback - production runs unattended,
+    so a transition failure must never cost the episode."""
+    inputs = []
+    for s in segs: inputs += ["-i", s]
+    parts = "".join(f"[{i}:v]fps=30,format=yuv420p,setpts=PTS-STARTPTS[v{i}];"
+                    f"[{i}:a]aresample=44100,asetpts=PTS-STARTPTS[a{i}];" for i in range(len(segs)))
+    chain = "".join(f"[v{i}][a{i}]" for i in range(len(segs)))
+    fc = parts + chain + f"concat=n={len(segs)}:v=1:a=1[v][a]"
+    run(["ffmpeg", "-y"] + inputs + ["-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+         "-c:v", "libx264", "-c:a", "aac", body])
+
+def _video_dur(seg):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                        "-show_entries", "stream=duration", "-of", "csv=p=0", seg],
+                       capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except (TypeError, ValueError):
+        return dur(seg)
+
+def _frame_at(seg, t, out_png):
+    """One frame of a segment as a PIL image. A segment's container
+    duration can exceed its VIDEO stream's (audio tails - the tease
+    probes 10.99s container vs 10.87s video), so the seek target is
+    clamped inside the video stream and stepped back until a frame
+    actually lands: an unclamped seek past the last frame makes
+    ffmpeg exit 0 having written nothing."""
+    t = min(t, _video_dur(seg) - 0.1)
+    for k in range(5):
+        run(["ffmpeg", "-y", "-v", "error", "-ss", f"{max(0.0, t - 0.3 * k):.3f}",
+             "-i", seg, "-vframes", "1", out_png])
+        if os.path.exists(out_png):
+            return Image.open(out_png).convert("RGB")
+    raise RuntimeError(f"no frame extractable from {seg}")
+
+def _transition_clip(seg_a, seg_b, dur_a, typ, L, tdir, idx):
+    """One boundary as its own little clip: N frames at 30fps of the
+    boundary frame pair (blur-slide / red wipe / burst flash) over
+    exactly L seconds of audio (tail of A + head of B, hard-joined at
+    the midpoint - sentences never span segments, each has its own
+    TTS, so the join lands where the old cut was)."""
+    N = max(2, int(round(L * 30)))
+    fa = _frame_at(seg_a, dur_a - L / 2 - 0.02, os.path.join(tdir, f"a{idx}.png"))
+    fb = _frame_at(seg_b, L / 2, os.path.join(tdir, f"b{idx}.png"))
+    fdir = os.path.join(tdir, f"tf{idx}"); os.makedirs(fdir, exist_ok=True)
+    for k in range(N):
+        u = (k + 0.5) / N
+        if typ == "wipe":
+            fr = _wipe_frame(fa, fb, u)
+        elif typ == "flash":
+            fr = Image.blend(fa, fb, u)
+            _draw_burst(fr, W // 2, H // 2, math.sin(math.pi * u))
+        else:
+            fr = _trans_frame(fa, fb, u)
+        fr.save(os.path.join(fdir, f"f{k:03d}.png"))
+    tail = os.path.join(tdir, f"ta{idx}.wav"); head = os.path.join(tdir, f"tb{idx}.wav")
+    run(["ffmpeg", "-y", "-v", "error", "-ss", f"{max(0.0, dur_a - L / 2):.3f}",
+         "-i", seg_a, "-t", f"{L / 2:.3f}", "-c:a", "pcm_s16le", tail])
+    run(["ffmpeg", "-y", "-v", "error", "-i", seg_b, "-t", f"{L / 2:.3f}",
+         "-c:a", "pcm_s16le", head])
+    aud = os.path.join(tdir, f"tc{idx}.wav")
+    run(["ffmpeg", "-y", "-v", "error", "-i", tail, "-i", head, "-filter_complex",
+         f"[0:a][1:a]concat=n=2:v=0:a=1,apad,atrim=0:{L:.3f}[a]", "-map", "[a]", aud])
+    out = os.path.join(tdir, f"trans{idx}.mp4")
+    run(["ffmpeg", "-y", "-framerate", "30", "-i", os.path.join(fdir, "f%03d.png"),
+         "-i", aud, "-t", f"{L:.3f}", "-vf", "format=yuv420p", "-c:v", "libx264",
+         "-c:a", "aac", out])
+    return out
+
+def _assemble_body(segs, kinds, marks, tmp, out):
+    """v6.3 assembly (VERDICT SS1): segment boundaries become the
+    model's transitions instead of hard cuts. Blur-slide (4 frames at
+    30fps) is the default composition change; a red wipe (5 frames)
+    marks a section turn (the incoming segment's section differs from
+    the running one); a white burst flash (4 frames) fires into the
+    number card. Each transition REPLACES L/2 of the outgoing tail +
+    L/2 of the incoming head, so total duration - and therefore the
+    chapter timeline - is preserved exactly."""
+    n = len(segs)
+    durs = [dur(s) for s in segs]
+    eff, last = [], None
+    for i in range(n):
+        if marks[i]:
+            last = marks[i]
+        eff.append(last)
+    bounds = []
+    for i in range(n - 1):
+        if kinds[i + 1] == "bignum":
+            bounds.append(("flash", 4 / 30))
+        elif marks[i + 1] and eff[i] and marks[i + 1] != eff[i]:
+            bounds.append(("wipe", 5 / 30))
+        else:
+            bounds.append(("blur", 4 / 30))
+    tdir = os.path.join(tmp, "trans"); os.makedirs(tdir, exist_ok=True)
+    clips = []
+    for i, s in enumerate(segs):
+        ts_ = bounds[i - 1][1] / 2 if i > 0 else 0.0
+        te_ = durs[i] - (bounds[i][1] / 2 if i < n - 1 else 0.0)
+        clips.append((s, ts_, te_))
+        if i < n - 1:
+            typ, L = bounds[i]
+            clips.append((_transition_clip(s, segs[i + 1], durs[i], typ, L, tdir, i),
+                          0.0, None))
+    inputs, parts = [], []
+    for j, (p, ts_, te_) in enumerate(clips):
+        inputs += ["-i", p]
+        ve = f":end={te_:.3f}" if te_ is not None else ""
+        parts.append(f"[{j}:v]trim=start={ts_:.3f}{ve},setpts=PTS-STARTPTS,fps=30,format=yuv420p[v{j}];"
+                     f"[{j}:a]atrim=start={ts_:.3f}{ve},aresample=44100,asetpts=PTS-STARTPTS[a{j}];")
+    chain = "".join(f"[v{j}][a{j}]" for j in range(len(clips)))
+    fc = "".join(parts) + chain + f"concat=n={len(clips)}:v=1:a=1[v][a]"
+    run(["ffmpeg", "-y"] + inputs + ["-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+         "-c:v", "libx264", "-c:a", "aac", out])
+
 def render5(script_path, out_path):
     global _EP_NUM, LAST_CHAPTERS
     # Timer segments are drawn inside render2.timer_segment, which pastes
@@ -1712,6 +2253,7 @@ def render5(script_path, out_path):
     script = json.load(open(script_path))
     _pick_citation(script)
     _USED.clear()
+    _FLASH_SEEN.clear()
     LAST_CHAPTERS = []
     # Cross-episode memory: pictures the last 5 episodes used (recorded in
     # state.json by main.py) -- HARD RULE: the matcher never picks them
@@ -1729,7 +2271,7 @@ def render5(script_path, out_path):
         _EP_NUM = 0
     sid = script.get("id", "x")
     tmp = os.path.join(ROOT, "out", f"tmp5_{sid}"); os.makedirs(tmp, exist_ok=True)
-    segs, plan, marks = [], [], []
+    segs, plan, marks, kinds = [], [], [], []
     scenes = script["scenes"]
     timer_idx = next((k for k, s in enumerate(scenes) if s["type"] == "timer"), None)
     n_items = len(script.get("checklist", []))
@@ -1743,7 +2285,7 @@ def render5(script_path, out_path):
                 bignum_idx, ep_bands = k, pb
                 break
     tseg, td, thero = title_segment(script, tmp)
-    segs.append(tseg); plan.append(("drive", td)); marks.append(None)
+    segs.append(tseg); plan.append(("drive", td)); marks.append(None); kinds.append("title")
     if thero:
         _USED[thero] += 1  # the title card shows it: record it like any picture
     names = ", ".join(nm.lower() for nm in script["checklist"])
@@ -1753,7 +2295,7 @@ def render5(script_path, out_path):
         seg, dd = roadmap_segment(script, check,
             f"Here is the map. {cw_} stops: {names}. Finish the map, and you finish with a new number.",
             tmp, "intro")
-        segs.append(seg); plan.append(("calm", dd)); marks.append(None)
+        segs.append(seg); plan.append(("calm", dd)); marks.append(None); kinds.append("roadmap")
     # v6.2 item 2: scene 0 renders first - possibly in two halves with
     # the intro roadmap between them, so the map lands by ~0:40 even
     # when the opening narration runs long (see _scene0_parts).
@@ -1766,7 +2308,7 @@ def render5(script_path, out_path):
         tag = "0" if len(parts0) == 1 else ("0a" if pi == 0 else "0b")
         seg, mk, tt = _render_scene(script, psc, tmp, 0 if pi == 0 else tag, tag,
                                     scene_idx=0)
-        segs.append(seg); plan.append((mk, tt)); marks.append(scenes[0].get("section"))
+        segs.append(seg); plan.append((mk, tt)); marks.append(scenes[0].get("section")); kinds.append("scene")
         if len(parts0) == 2 and pi == 0 and n_items >= 2:
             _intro_roadmap((scenes[1] if len(scenes) > 1 else psc).get("check", 1))
             intro_done = True
@@ -1776,30 +2318,31 @@ def render5(script_path, out_path):
         if ep_bands and bignum_idx is not None and i == bignum_idx + 1 and i != 1:
             seg, dd = tease_segment(script, ep_bands,
                                     scenes[bignum_idx].get("check", 0), tmp)
-            segs.append(seg); plan.append(("calm", dd)); marks.append(None)
+            segs.append(seg); plan.append(("calm", dd)); marks.append(None); kinds.append("tease")
         # Gap 2: the roadmap returns between sections with updated state.
         if i == 1 and n_items >= 2 and not intro_done:
             _intro_roadmap(sc.get("check", 1))
         elif timer_idx is not None and i == timer_idx and i > 1 and sc.get("check", 0) >= 2:
             seg, dd = roadmap_segment(script, sc.get("check", 0),
                 "Map check. The first stops are done. Now the real work.", tmp, "mid")
-            segs.append(seg); plan.append(("calm", dd)); marks.append(None)
+            segs.append(seg); plan.append(("calm", dd)); marks.append(None); kinds.append("roadmap")
         elif i == len(scenes) - 1 and i >= 3 and i != timer_idx:
             seg, dd = roadmap_segment(script, sc.get("check", max(0, n_items - 1)),
                 "The map is complete. Every stop checked. One thing left: your new number.",
                 tmp, "final", final=True)
-            segs.append(seg); plan.append(("calm", dd)); marks.append(None)
+            segs.append(seg); plan.append(("calm", dd)); marks.append(None); kinds.append("roadmap")
         if ep_bands and i == len(scenes) - 1 and i >= 3 and i != timer_idx:
             seg, dd = route_segment(script, ep_bands, sc.get("check", 0),
                                     sc.get("section", ""), tmp)
-            segs.append(seg); plan.append(("calm", dd)); marks.append(None)
+            segs.append(seg); plan.append(("calm", dd)); marks.append(None); kinds.append("route")
         seg, mk, tt = _render_scene(script, sc, tmp, i, str(i), scene_idx=i)
         segs.append(seg); plan.append((mk, tt)); marks.append(sc.get("section"))
+        kinds.append("bignum" if i == bignum_idx else "scene")
     es = end_segment(script, tmp)
     if es:
-        segs.append(es[0]); plan.append(("calm", es[1])); marks.append(None)
+        segs.append(es[0]); plan.append(("calm", es[1])); marks.append(None); kinds.append("end")
     sseg, sd = safety_segment(script, tmp)
-    segs.append(sseg); plan.append(("calm", sd)); marks.append(None)
+    segs.append(sseg); plan.append(("calm", sd)); marks.append(None); kinds.append("safety")
     # v6.2 item 3: YouTube chapters from the REAL assembled timeline -
     # marks[i] is segs[i]'s section (None for inserted segments) and
     # plan[i] its seconds, so title/roadmap/tease/route time is counted
@@ -1816,14 +2359,12 @@ def render5(script_path, out_path):
     print("chapters (renderer timeline):",
           [(f"{s:.1f}", l) for s, l in LAST_CHAPTERS])
     body = os.path.join(tmp, "body.mp4")
-    inputs = []
-    for s in segs: inputs += ["-i", s]
-    parts = "".join(f"[{i}:v]fps=30,format=yuv420p,setpts=PTS-STARTPTS[v{i}];"
-                    f"[{i}:a]aresample=44100,asetpts=PTS-STARTPTS[a{i}];" for i in range(len(segs)))
-    chain = "".join(f"[v{i}][a{i}]" for i in range(len(segs)))
-    fc = parts + chain + f"concat=n={len(segs)}:v=1:a=1[v][a]"
-    run(["ffmpeg", "-y"] + inputs + ["-filter_complex", fc, "-map", "[v]", "-map", "[a]",
-         "-c:v", "libx264", "-c:a", "aac", body])
+    try:
+        _assemble_body(segs, kinds, marks, tmp, body)
+        print("assembly: v6.3 transitions applied (blur-slide / red wipe / burst flash)")
+    except Exception as e:
+        print(f"assembly: transition pass failed ({e}); plain concat")
+        _concat_plain(segs, tmp, body)
     total = dur(body)
     mus = music_track(plan, total, tmp, _EP_NUM)
     # Mastering chain measured against the reference channel (-14.1..-14.5 LUFS):
