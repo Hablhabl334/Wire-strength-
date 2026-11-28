@@ -189,12 +189,84 @@ def _pick_hero(meta, spec):
     return chain[0]
 
 
+VERSUS_ASSET = "big_vs_lean_jump.webp"
+
+def _pick_grammar(meta, ep_n):
+    """Deterministic per-episode grammar rotation (VERDICT Gap 11:
+    the model's thumbnail grammar is a FAMILY - the primary 2-word
+    frame, the lowercase parenthetical, and the big-vs-skinny VERSUS
+    frame all recur, the versus on ~1 in 3 of their audited thumbs,
+    including their two biggest videos). ep % 3: 1 = versus,
+    2 = parenthetical, 0 = primary. The versus slot is GATED by the
+    no-repeat ban: the pool holds a single versus plate, so it may
+    only appear when it is absent from the last 3 episodes' art and
+    heroes; otherwise the episode falls back to primary. With one
+    plate that caps versus at ~1 in 6 episodes - the model's ~1-in-3
+    rate would need more versus art in the pool."""
+    if not ep_n:
+        return "primary"
+    r = ep_n % 3
+    if r == 1:
+        recent, _heroes = _recent_thumb_assets()
+        return "versus" if VERSUS_ASSET not in recent else "primary"
+    if r == 2:
+        return "paren"
+    return "primary"
+
+def _versus_thumbnail(meta, out_path):
+    """VERSUS grammar: one composite frame - a huge muscular guy
+    straining on the left, the skinny hero calm and effortless on the
+    right - on black, a <=2-word contrast hook, one red arrow pointing
+    at the hero's ease. The contrast hook is the channel thesis
+    ('NOT MUSCLE') unless the episode's own hook already carries a
+    muscle contrast, in which case its last two words win."""
+    global LAST_THUMB
+    spec = derive_spec(meta)
+    LAST_THUMB = VERSUS_ASSET
+    RED = (255, 59, 48)
+    img = Image.new("RGB", (W, H), (5, 5, 7))
+    art = Image.open(os.path.join(ROOT, "assets", VERSUS_ASSET)).convert("RGB")
+    scale = max(W / art.width, H / art.height)
+    art = art.resize((int(art.width * scale) + 1, int(art.height * scale) + 1))
+    art = ImageEnhance.Brightness(art).enhance(1.22)
+    art = ImageEnhance.Color(art).enhance(1.10)
+    img.paste(art, ((W - art.width) // 2, (H - art.height) // 2))
+    d = ImageDraw.Draw(img, "RGBA")
+    hook = (spec.get("hook") or "").upper()
+    words = hook.split()[-2:] if "MUSCLE" in hook else ["NOT", "MUSCLE"]
+    size = 150
+    while size > 60:
+        f = _font(size)
+        if d.textlength(" ".join(words), font=f) <= 640:
+            break
+        size -= 8
+    f = _font(size)
+    x, y = 44, 40
+    for i, w in enumerate(words):
+        d.text((x, y), w, font=f, fill=(255, 255, 255) if i == 0 else RED,
+               stroke_width=7, stroke_fill=(0, 0, 0))
+        x += d.textlength(w + " ", font=f)
+    # one hand-drawn red arrow: text -> the hero's ease (right side)
+    ay = y + int(size * 1.04) + 54
+    pts = [(120, ay + 30), (330, ay + 4), (540, ay - 52)]
+    d.line(pts, fill=RED, width=15, joint="curve")
+    hx, hy = 540, ay - 52
+    d.polygon([(hx, hy - 26), (hx + 56, hy + 14), (hx - 8, hy + 38)], fill=RED)
+    img.save(out_path, "JPEG", quality=90)
+    return out_path
+
 def make_thumbnail(meta, out_path):
     """GAP 9 thumbnail discipline (measured on Rep Theory): black
     background, ONE huge bright pose, at most 2 lines of huge tease
     text (white, then red), ONE hand-drawn red arrow. No number, no
     badge chip, no brand bar - one idea only."""
     global LAST_THUMB
+    try:
+        ep_n = int(str(meta.get("id", "")).strip() or 0)
+    except (TypeError, ValueError):
+        ep_n = 0
+    if _pick_grammar(meta, ep_n) == "versus":
+        return _versus_thumbnail(meta, out_path)
     spec = derive_spec(meta)
     spec["asset"] = _pick_hero(meta, spec)
     LAST_THUMB = spec.get("asset")
@@ -227,20 +299,40 @@ def make_thumbnail(meta, out_path):
     # line, first word white, second word red ---
     hook = (spec.get("hook") or "THE TEST").upper()
     words = hook.split()[-2:]
-    size = 196
-    while size > 60:
+    if ep_n and ep_n % 3 == 2:
+        # v6.3 ALTERNATE grammar (VERDICT Gap 11: the model's thumbnail
+        # grammar is a FAMILY, not one template - the lowercase
+        # parenthetical is one of its verified members): one short
+        # lowercase phrase in parentheses, white, same hero, same
+        # arrow, same black field. Chosen by the deterministic
+        # grammar rotation in _pick_grammar (ep % 3 == 2).
+        phrase = "(" + " ".join(words).lower() + ")"
+        size = 190
+        while size > 60:
+            f = _font(size)
+            if d.textlength(phrase, font=f) <= 720:
+                break
+            size -= 8
         f = _font(size)
-        if d.textlength(" ".join(words), font=f) <= 700:
-            break
-        size -= 8
-    f = _font(size)
-    y = (H - int(size * 1.04)) // 2 - 10
-    x = 52
-    for i, w in enumerate(words):
-        d.text((x, y), w, font=f, fill=(255, 255, 255) if i == 0 else RED,
+        y = (H - int(size * 1.04)) // 2 - 10
+        d.text((52, y), phrase, font=f, fill=(255, 255, 255),
                stroke_width=7, stroke_fill=(0, 0, 0))
-        x += d.textlength(w + " ", font=f)
-    lh = int(size * 1.04)
+        lh = int(size * 1.04)
+    else:
+        size = 196
+        while size > 60:
+            f = _font(size)
+            if d.textlength(" ".join(words), font=f) <= 700:
+                break
+            size -= 8
+        f = _font(size)
+        y = (H - int(size * 1.04)) // 2 - 10
+        x = 52
+        for i, w in enumerate(words):
+            d.text((x, y), w, font=f, fill=(255, 255, 255) if i == 0 else RED,
+                   stroke_width=7, stroke_fill=(0, 0, 0))
+            x += d.textlength(w + " ", font=f)
+        lh = int(size * 1.04)
 
     # --- one hand-drawn red arrow: text -> character ---
     ay = H // 2 + lh // 2 + 64
