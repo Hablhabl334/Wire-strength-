@@ -31,3 +31,12 @@ Dark pool:
 - dark_lightless-dawn.mp3 = "Lightless Dawn"
 - dark_oppressive-gloom.mp3 = "Oppressive Gloom"
 See ../MUSIC_EXPANSION.md for the full table and the rotation wiring plan.
+
+Pool rebuild additions (2026-11-29, also Kevin MacLeod, incompetech.com,
+CC BY 4.0 — verified against the official incompetech catalog record
+(pieces.json) and the site's Creative Commons license terms; same attribution):
+Calm pool:
+- calm_easy-lemon.mp3 = "Easy Lemon" (ISRC USUAN1200076)
+Dark pool:
+- dark_volatile-reaction.mp3 = "Volatile Reaction" (ISRC USUAN1400039)
+- dark_the-descent.mp3 = "The Descent" (ISRC USUAN1200094)
