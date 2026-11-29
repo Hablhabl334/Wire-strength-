@@ -1220,6 +1220,105 @@ def scene_audio(phs, tmp, tag, lead_pause=0.0):
     if p.returncode != 0: raise RuntimeError("scene audio failed")
     return out, bounds, total
 
+# ---------- v6.8 PUNCH STRIP (owner order, given twice) ----------
+# The old strip tiled EVERY display phrase across the bottom of the
+# frame, so the whole narration scrolled past as text - script
+# captions, whatever we called them. The full-catalog frame audit of
+# the model channel shows ZERO sentence captions: the screen carries
+# a short PUNCH (<=4 words - a number, a command, a key term) at an
+# emphasis moment, and nothing the rest of the time. The strip now
+# works at SENTENCE level, on the same _speech_units grouping the
+# voice speaks: each sentence yields at most one punch, or nothing.
+# Deterministic rules, in priority order:
+#   1. a number with a unit -> "10 SEC" (the channel's core device)
+#   2. an authored ALL-CAPS emphasis run -> the caps words (<=4)
+#   3. a short imperative -> its first words, cut at a clause edge
+#   4. a short exclamation (<=4 words) -> the whole line
+# Anything else - explanations, clauses, fragments - shows NOTHING.
+_PUNCH_WORD_NUMS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
+                    "fifteen": 15, "sixteen": 16, "seventeen": 17,
+                    "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30,
+                    "forty": 40, "fifty": 50, "sixty": 60}
+_PUNCH_UNITS = {"second": "SEC", "seconds": "SEC", "sec": "SEC", "secs": "SEC",
+                "minute": "MIN", "minutes": "MIN", "min": "MIN", "mins": "MIN",
+                "rep": "REPS", "reps": "REPS", "percent": "%", "cm": "CM",
+                "day": "DAYS", "days": "DAYS", "times": "TIMES"}
+_PUNCH_NUM_RE = (r"\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|"
+                 r"ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|"
+                 r"eighteen|nineteen|twenty|thirty|forty|fifty|sixty)"
+                 r"\s*(seconds?|secs?|minutes?|mins?|reps?|percent|%|cm|days?|times)\b")
+# Words that open a subordinate clause or a trailing adjunct: a punch
+# must end BEFORE them, so it can never trail off into a fragment.
+_PUNCH_CUT = {"until", "before", "when", "while", "because", "and", "but",
+              "so", "as", "if", "for", "just", "once", "than", "with"}
+_PUNCH_VERBS = _IMPERATIVES | {"rest", "go", "build", "comment", "subscribe",
+                               "use", "add", "meet", "train"}
+
+def _punch_clean(w):
+    return w.strip(".,!?;:\"'()")
+
+def _punch_for_unit(text):
+    """One spoken sentence -> a <=4-word punch, or None (show nothing)."""
+    t = " ".join(str(text).split()).strip()
+    words = t.split()
+    if not words:
+        return None
+    m = re.search(_PUNCH_NUM_RE, t, re.I)
+    if m:
+        num = m.group(1)
+        if not num.isdigit():
+            num = str(_PUNCH_WORD_NUMS[num.lower()])
+        unit = _PUNCH_UNITS.get(m.group(2).lower(), m.group(2).upper())
+        return num + unit if unit == "%" else f"{num} {unit}"
+    m = re.search(r"\b(\d+)\s*x\b", t, re.I)
+    if m:
+        return m.group(1) + "X"
+    caps = [c for c in (_punch_clean(w) for w in words)
+            if len(c) >= 3 and c.isupper()]
+    if caps:
+        return " ".join(caps[:4])
+    first = _punch_clean(words[0]).lower()
+    if first in _PUNCH_VERBS and len(words) <= 14:
+        out = []
+        for w in words[:4]:
+            cw = _punch_clean(w)
+            if not cw:
+                break
+            if out and cw.lower() in _PUNCH_CUT:
+                break
+            out.append(cw)
+            if w.rstrip().endswith((",", ";", ":")):
+                break
+        if out:
+            return " ".join(out)
+    if t.endswith("!") and len(words) <= 4:
+        return " ".join(_punch_clean(w) for w in words)
+    return None
+
+def _strip_cache(phs, bounds, tag=""):
+    """Per-phrase strip images under the v6.8 punch rule: the punch PNG
+    for phrases inside a punched sentence's first ~3.2s, else None (the
+    frame loops paste nothing - picture only)."""
+    out = [None] * len(phs)
+    pngs = {}
+    punched = []
+    for text, idxs in _speech_units(phs):
+        punch = _punch_for_unit(text)
+        if not punch:
+            continue
+        punched.append(punch)
+        if punch not in pngs:
+            pngs[punch] = phrase_png(punch)
+        t0 = bounds[idxs[0]]
+        for j in idxs:
+            if bounds[j] - t0 <= 3.2:
+                out[j] = pngs[punch]
+    if punched:
+        print(f"strip {tag}: {len(punched)} punches {punched}")
+    return out
+
 def hud5(script, scene, done_upto):
     """v6.3.2 FURNITURE SIMPLIFICATION (Habl's decision, backed by the
     full-catalog frame audit): Rep Theory does NOT pin furniture all
@@ -1387,7 +1486,7 @@ def narrated_frames(script, scene, tmp, idx, tag=None, scene_idx=None):
                           for b in draw_beat_list]
     hud_im = hud5(script, scene, scene.get("check", 0))
     fdir = os.path.join(tmp, f"ff{ftag}"); os.makedirs(fdir, exist_ok=True)
-    pp_cache = [phrase_png(ph) for ph in phs]
+    pp_cache = _strip_cache(phs, bounds, f"s{ftag}")
     glow_cache = [glow_overlay(k / FPS_A) for k in range(20)]
     prev_swap_img = None
     prev_swap_key = None
@@ -1435,7 +1534,8 @@ def narrated_frames(script, scene, tmp, idx, tag=None, scene_idx=None):
             _draw_focus(fr, _part, _px + (0 if is_card else sway), _py, tt, age=tt - bounds[j])
         if tt >= scene.get("lead_pause", 0.0):
             pp = pp_cache[j]
-            fr.paste(pp, (0, phrase_y), pp)
+            if pp is not None:
+                fr.paste(pp, (0, phrase_y), pp)
         # v6.3.2: the chapter banner shows only at a section turn -
         # the first ~2.5s of the section's first scene - then the
         # frame is picture + phrase only. (The old per-scene progress
@@ -1472,7 +1572,7 @@ def anim_frames(script, scene, tmp, idx, tag=None):
         seqs.append(idxs + idxs[-2:0:-1] if len(s) > 2 else idxs + idxs[::-1])
     cycle = scene.get("cycle", 2.4); every = scene.get("angle_every", 3)
     hud_im = hud5(script, scene, scene.get("check", 0))
-    pp_cache = [phrase_png(ph) for ph in phs]
+    pp_cache = _strip_cache(phs, bounds, f"a{ftag}")
     fdir = os.path.join(tmp, f"af{ftag}"); os.makedirs(fdir, exist_ok=True)
     prev_pose = None
     prev_pkey = None
@@ -1493,7 +1593,9 @@ def anim_frames(script, scene, tmp, idx, tag=None):
         prev_pose, prev_pkey = pose, (si, sq[step_i])
         draw_beats(fr, scene.get("beats", []), j, tt=tt, bounds=bounds)
         if tt >= scene.get("lead_pause", 0.0):
-            pp = pp_cache[j]; fr.paste(pp, (0, 830), pp)
+            pp = pp_cache[j]
+            if pp is not None:
+                fr.paste(pp, (0, 830), pp)
         # v6.3.2: chapter banner only at a section turn (~2.5s).
         if scene.get("_section_start") and tt < 2.5:
             fr.paste(hud_im, (0, 0), hud_im)
