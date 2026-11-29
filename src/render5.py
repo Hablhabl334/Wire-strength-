@@ -1214,10 +1214,18 @@ def scene_audio(phs, tmp, tag, lead_pause=0.0):
     return out, bounds, total
 
 def hud5(script, scene, done_upto):
-    """Progress furniture: TL = the chapter banner in the model's exact
-    grammar (white bold caps on a dark bar, red stripe at the bar's left
-    edge); TR = the step ladder (ascending bars, current lit, last one
-    gold, YOUR STEP under it); bottom = the checklist bar + brand."""
+    """v6.3.2 FURNITURE SIMPLIFICATION (Habl's decision, backed by the
+    full-catalog frame audit): Rep Theory does NOT pin furniture all
+    video - devices appear at moments, labels stay simple, the screen
+    breathes. The old hud5 pinned the chapter banner, the TR step
+    ladder, the bottom checklist bar, the brand and a BE SAFE pill on
+    EVERY frame. Now hud5 draws ONLY the TL chapter banner (white bold
+    caps on a dark bar, red stripe at the bar's left edge), and the
+    scene frame loops paste it solely during the first ~2.5s of a
+    section's first scene (scene["_section_start"]). Everything else
+    lives where it carries information: the checklist on the roadmap /
+    route / tease cards (their own drawings), BE SAFE on the safety
+    card, the brand on the title and end cards."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     sec = scene.get("section", "")
     if sec:
@@ -1225,51 +1233,13 @@ def hud5(script, scene, done_upto):
         d.rounded_rectangle([30, 24, 66 + tw0 + 26, 88], 10, fill=(14, 14, 14, 238))
         d.rectangle([30, 24, 44, 88], fill=RED + (255,))
         d.text((62, 38), sec, font=F(34), fill=WHITE + (255,))
-    items = script.get("checklist", [])
-    n = len(items)
-    if n:
-        cur = max(0, min(done_upto, n - 1))
-        # The ladder: n ascending bars at top-right. Done = cyan,
-        # current = white, upcoming = grey outline, the final bar gold.
-        bw_, bgap = 30, 12
-        total_w = n * bw_ + (n - 1) * bgap
-        x0 = W - 36 - total_w
-        base_y = 84
-        for i in range(n):
-            bh = 18 + int(34 * (i + 1) / n)
-            x = x0 + i * (bw_ + bgap)
-            last = i == n - 1
-            if i < cur:
-                d.rounded_rectangle([x, base_y - bh, x + bw_, base_y], 5, fill=CYAN + (255,))
-            elif i == cur:
-                d.rounded_rectangle([x, base_y - bh, x + bw_, base_y], 5, fill=WHITE + (255,))
-            else:
-                d.rounded_rectangle([x, base_y - bh, x + bw_, base_y], 5,
-                                    outline=GOLD + (255,) if last else GREY + (255,), width=3)
-            if last and i <= cur:
-                d.rounded_rectangle([x, base_y - bh, x + bw_, base_y], 5, fill=GOLD + (255,))
-        lab = "YOUR STEP"
-        tw = d.textlength(lab, font=F(22))
-        d.text((W - 36 - tw, base_y + 10), lab, font=F(22), fill=WHITE + (255,))
-        d.rectangle([0, H - 64, W, H], fill=(0, 0, 0, 190))
-        x = 40
-        for i, it in enumerate(items):
-            mark = "✓ " if i < done_upto else ("▸ " if i == done_upto else "• ")
-            col = CYAN if i < done_upto else (WHITE if i == done_upto else GREY)
-            t = mark + it
-            d.text((x, H - 48), t, font=F(26), fill=col + (255,))
-            x += d.textlength(t, font=F(26)) + 46
-        t = "THE STRENGTH TEST"
-        d.text((W - d.textlength(t, font=F(26)) - 40, H - 48), t, font=F(26), fill=GOLD + (255,))
-        # GAP 8: Rep Theory's permanent safety strip - a small gold
-        # pill above the checklist bar, on from the second section.
-        if done_upto >= 1:
-            st = "BE SAFE - STOP IF IT HURTS"
-            sw = d.textlength(st, font=F(22)) + 36
-            d.rounded_rectangle([36, H - 106, 36 + sw, H - 72], 8,
-                                fill=(32, 27, 8, 225), outline=GOLD + (255,), width=2)
-            d.text((54, H - 100), st, font=F(22), fill=GOLD + (255,))
     return im
+
+def _hud_none(script, scene, done_upto):
+    """Transparent overlay handed to render2.timer_segment (v6.3.2):
+    the timer keeps its own dial, exercise label and round counter -
+    the global furniture no longer rides on it."""
+    return Image.new("RGBA", (W, H), (0, 0, 0, 0))
 
 def narrated_frames(script, scene, tmp, idx, tag=None, scene_idx=None):
     ftag = idx if tag is None else tag
@@ -1459,9 +1429,13 @@ def narrated_frames(script, scene, tmp, idx, tag=None, scene_idx=None):
         if tt >= scene.get("lead_pause", 0.0):
             pp = pp_cache[j]
             fr.paste(pp, (0, phrase_y), pp)
-        fr.paste(hud_im, (0, 0), hud_im)
-        d = ImageDraw.Draw(fr)
-        d.rectangle([60, 92, 60 + int(300 * min(1.0, tt / total)), 100], fill=CYAN)
+        # v6.3.2: the chapter banner shows only at a section turn -
+        # the first ~2.5s of the section's first scene - then the
+        # frame is picture + phrase only. (The old per-scene progress
+        # line that sat under the banner is gone with the rest of the
+        # pinned furniture.)
+        if scene.get("_section_start") and tt < 2.5:
+            fr.paste(hud_im, (0, 0), hud_im)
         fr.save(os.path.join(fdir, f"f{fi:04d}.png"))
     seg = os.path.join(tmp, f"seg{ftag}.mp4")
     run(["ffmpeg", "-y", "-framerate", str(FPS_A), "-i", os.path.join(fdir, "f%04d.png"),
@@ -1513,7 +1487,9 @@ def anim_frames(script, scene, tmp, idx, tag=None):
         draw_beats(fr, scene.get("beats", []), j, tt=tt, bounds=bounds)
         if tt >= scene.get("lead_pause", 0.0):
             pp = pp_cache[j]; fr.paste(pp, (0, 830), pp)
-        fr.paste(hud_im, (0, 0), hud_im)
+        # v6.3.2: chapter banner only at a section turn (~2.5s).
+        if scene.get("_section_start") and tt < 2.5:
+            fr.paste(hud_im, (0, 0), hud_im)
         fr.save(os.path.join(fdir, f"f{fi:04d}.png"))
     seg = os.path.join(tmp, f"seg{ftag}.mp4")
     run(["ffmpeg", "-y", "-framerate", str(FPS_A), "-i", os.path.join(fdir, "f%04d.png"),
@@ -1521,6 +1497,52 @@ def anim_frames(script, scene, tmp, idx, tag=None):
          "-shortest", seg])
     print(f"scene {idx} (anim) {total:.1f}s angles={len(sets)}")
     return seg, scene.get("music", "drive"), total
+
+# v6.3.1 MUSIC BED NORMALIZATION (defect found by ear on the ep 7
+# proof, then measured): the mix below applies a FIXED volume=0.16 to
+# whichever track the rotation picks, but the banked masters are NOT
+# equally loud - ffmpeg volumedetect mean_volume: bed_calm -11.7 dB
+# vs calm_clean-soul -27.2 dB, dark_stay-the-course -22.2 vs bed_dark
+# -17.7. Fixed gain x unequal masters = the bed level wandered by
+# episode: ep 5 (slot 0) stem measured -30.6 dB mean while ep 7
+# (slot 2) came out -39.0 dB, ~8 dB too quiet. Fix: measure each
+# selected track's mean level once and gain it to a common target
+# BEFORE the 0.16 mix gain, so every slot lands on the same bed.
+# TARGET (set by Habl 2026-11-29, replacing the old ep-5 balance):
+# the bed should ride near the reference channel's - voice-to-bed
+# gap ~3 dB and a -14.2 LUFS master (AUDIO_MIX_CHECK: theirs gap
+# 1.3-2.7 dB, master -14.1...-14.4 LUFS; ours was gap 5.9 dB,
+# master -16.0). Calibrated on ep 5's own stems (voice -23.6 LUFS):
+# per-track target -11.8 dB mean -> stem -27.7 dB mean / -26.1 LUFS
+# (gap 2.6 dB), and MASTER_MAKEUP_DB 9 dB -> master -14.23 LUFS,
+# both measured through the real mastering chain.
+BED_NORM_TARGET_DB = -11.8
+MASTER_MAKEUP_DB = 9.0
+_BED_RMS_CACHE = {}
+
+def _track_mean_db(path):
+    """ffmpeg volumedetect mean_volume (dB) of a music file's first
+    120 seconds, cached. Sections always start at the track's head
+    (atrim=0:... on a looped input), so the opening is what episodes
+    actually play - and it is not always representative of the whole
+    track: calm_clean-soul measures -27.2 dB whole-track but -31.4 dB
+    over its first minute. Returns None on any failure (caller then
+    skips normalization and the track keeps the old fixed-gain
+    behaviour)."""
+    if path in _BED_RMS_CACHE:
+        return _BED_RMS_CACHE[path]
+    val = None
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-t", "120", "-i", path,
+                            "-af", "volumedetect", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=600)
+        m = re.search(r"mean_volume:\s*(-?[\d.]+) dB", r.stderr or "")
+        if m:
+            val = float(m.group(1))
+    except Exception:
+        val = None
+    _BED_RMS_CACHE[path] = val
+    return val
 
 def music_track(plan, total, tmp, ep_id=0):
     """plan: list of (kind, seconds). Build a ducked bed: consecutive same-kind
@@ -1545,8 +1567,19 @@ def music_track(plan, total, tmp, ep_id=0):
             merged.append([kind, float(secs)])
     inputs, filters = [], []
     for i, (kind, secs) in enumerate(merged):
-        inputs += ["-stream_loop", "-1", "-i", os.path.join(ROOT, "assets", "music", files[kind])]
-        filters.append(f"[{i}:a]atrim=0:{secs:.1f},asetpts=PTS-STARTPTS,volume=0.16,"
+        path = os.path.join(ROOT, "assets", "music", files[kind])
+        inputs += ["-stream_loop", "-1", "-i", path]
+        # v6.3.1: per-track loudness normalization BEFORE the fixed
+        # 0.16 mix gain (see BED_NORM_TARGET_DB note above). Gain is
+        # clamped to +/-24 dB; on measurement failure the track keeps
+        # the old un-normalized level rather than failing the render.
+        norm = ""
+        mean_db = _track_mean_db(path)
+        if mean_db is not None:
+            g = max(-24.0, min(24.0, BED_NORM_TARGET_DB - mean_db))
+            norm = f"volume={g:.2f}dB,"
+            print(f"music norm: {files[kind]} mean {mean_db:.1f} dB -> gain {g:+.1f} dB")
+        filters.append(f"[{i}:a]atrim=0:{secs:.1f},asetpts=PTS-STARTPTS,{norm}volume=0.16,"
                        f"afade=t=in:st=0:d=0.8,afade=t=out:st={max(0.0, secs - 0.8):.1f}:d=0.8[a{i}]")
     chain = "".join(f"[a{i}]" for i in range(len(merged)))
     fc = ";".join(filters) + f";{chain}concat=n={len(merged)}:v=0:a=1[out]"
@@ -1632,9 +1665,8 @@ def roadmap_image(script, current, final=False):
     if final:
         t4 = "MAP COMPLETE"
         d.text(((W - d.textlength(t4, font=F(54))) / 2, 936), t4, font=F(54), fill=GOLD)
-    fake = {"section": items[current] if 0 <= current < n else "", "check": current}
-    h = hud5(script, fake, current)
-    im.paste(h, (0, 0), h)
+    # v6.3.2: no global hud over the roadmap card - its own signs,
+    # title and checks are the furniture here.
     return im
 
 def roadmap_segment(script, current, line, tmp, tag, final=False):
@@ -1742,8 +1774,8 @@ def tease_image(script, bands, check, sub=None, cursor=None):
         d.text((W - 300 - 92, ry + 22), "?", font=F(68), fill=GOLD)
     if sub:
         _draw_subscribe(d, sub, cursor)
-    hud_im = hud5(script, {"section": "THE NUMBER", "check": check}, check)
-    im.paste(hud_im, (0, 0), hud_im)
+    # v6.3.2: no global hud over the tease card (its own title, locked
+    # rows and subscribe device are the furniture here).
     return im
 
 def tease_segment(script, bands, check, tmp):
@@ -1859,8 +1891,8 @@ def route_image(script, bands, check, section, active=None, done=frozenset(),
         y += 176
     t = "EVERY ROUTE ENDS AT THE RETEST"
     d.text(((W - d.textlength(t, font=F(30))) / 2, y + 30), t, font=F(30), fill=GREY)
-    hud_im = hud5(script, {"section": section, "check": check}, check)
-    im.paste(hud_im, (0, 0), hud_im)
+    # v6.3.2: no global hud over the route card (its own rows and
+    # mini-ladders are the furniture here).
     return im
 
 def route_segment(script, bands, check, section, tmp):
@@ -1932,10 +1964,8 @@ def end_segment(script, tmp):
                (W // 2 - 95, ay + 48)], fill=CYAN)
     t = "YOUR NEXT NUMBER IS WAITING"
     d.text(((W - d.textlength(t, font=F(30))) / 2, H - 190), t, font=F(30), fill=GREY)
-    last = script["scenes"][-1]
-    hud_im = hud5(script, {"section": last.get("section", ""), "check": last.get("check", 0)},
-                  last.get("check", 0))
-    im.paste(hud_im, (0, 0), hud_im)
+    # v6.3.2: no global hud over the end card - its own "NEXT ON THE
+    # STRENGTH TEST" heading is the brand's home, as decided.
     ip = os.path.join(tmp, "end.png")
     im.save(ip)
     spoken = re.sub(r"\([^)]*\)", "", title).strip()
@@ -2246,10 +2276,11 @@ def _assemble_body(segs, kinds, marks, tmp, out):
 def render5(script_path, out_path):
     global _EP_NUM, LAST_CHAPTERS
     # Timer segments are drawn inside render2.timer_segment, which pastes
-    # render2.hud; point that call at hud5 so every frame type carries
-    # the same progress furniture.
+    # render2.hud; point that call at a transparent overlay (v6.3.2
+    # furniture simplification) - the timer keeps its own dial, label
+    # and round counter, and no global furniture rides on it.
     import render2 as _r2
-    _r2.hud = hud5
+    _r2.hud = _hud_none
     script = json.load(open(script_path))
     _pick_citation(script)
     _USED.clear()
@@ -2306,6 +2337,9 @@ def render5(script_path, out_path):
         (_scene0_parts(scenes[0], tmp) if scenes else [])
     for pi, psc in enumerate(parts0):
         tag = "0" if len(parts0) == 1 else ("0a" if pi == 0 else "0b")
+        # v6.3.2: scene 0 opens the first section (banner window);
+        # a split's second half continues it - no new banner.
+        psc["_section_start"] = pi == 0
         seg, mk, tt = _render_scene(script, psc, tmp, 0 if pi == 0 else tag, tag,
                                     scene_idx=0)
         segs.append(seg); plan.append((mk, tt)); marks.append(scenes[0].get("section")); kinds.append("scene")
@@ -2335,6 +2369,11 @@ def render5(script_path, out_path):
             seg, dd = route_segment(script, ep_bands, sc.get("check", 0),
                                     sc.get("section", ""), tmp)
             segs.append(seg); plan.append(("calm", dd)); marks.append(None); kinds.append("route")
+        # v6.3.2: a scene opens a section when its section label
+        # differs from the previous scene's - only then does the
+        # chapter banner get its ~2.5s window.
+        sc["_section_start"] = bool(sc.get("section")) and \
+            sc.get("section") != scenes[i - 1].get("section")
         seg, mk, tt = _render_scene(script, sc, tmp, i, str(i), scene_idx=i)
         segs.append(seg); plan.append((mk, tt)); marks.append(sc.get("section"))
         kinds.append("bignum" if i == bignum_idx else "scene")
@@ -2373,7 +2412,7 @@ def render5(script_path, out_path):
     run(["ffmpeg", "-y", "-i", body, "-i", mus,
          "-filter_complex",
          "[0:a]highpass=f=70,equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=0.35:ratio=4:attack=3:release=100,alimiter=limit=0.7:level=false[vox];"
-         "[vox][1:a]amix=inputs=2:duration=first:normalize=0,volume=8dB,alimiter=limit=0.89:level=false[a]",
+         f"[vox][1:a]amix=inputs=2:duration=first:normalize=0,volume={MASTER_MAKEUP_DB:g}dB,alimiter=limit=0.89:level=false[a]",
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", out_path])
     print("rendered v5:", out_path, f"{total:.0f}s")
     LAST_USED[:] = sorted(f for f, c in _USED.items() if c > 0)
