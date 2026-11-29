@@ -23,19 +23,19 @@
    "asset": "ren_lsit.webp",
    "beats": [
     {
-     "at": 2,
+     "at": 26,
      "kind": "chip",
      "pos": "tr",
      "text": "JUST THE FLOOR"
     },
     {
-     "at": 8,
+     "at": 32,
      "kind": "chip",
      "pos": "br",
      "text": "LEGS STRAIGHT, TOES POINTED"
     },
     {
-     "at": 14,
+     "at": 38,
      "kind": "fact",
      "lines": [
       "Hands press down.",
@@ -45,14 +45,14 @@
      "title": "THE TEST"
     },
     {
-     "at": 20,
+     "at": 44,
      "kind": "mark",
      "ok": true,
      "pos": "br",
      "text": "TUCK COUNTS AS YOUR START"
     },
     {
-     "at": 26,
+     "at": 50,
      "kind": "chip",
      "pos": "tr",
      "text": "STOP WHEN LEGS DROP"
@@ -60,7 +60,7 @@
    ],
    "check": 0,
    "music": "dark",
-   "narration": "Sit on the floor with your legs straight out in front of you. Place your hands flat beside your hips, fingers forward. Now press down hard through your palms, lock your elbows, and lift your straight legs off the floor until your body makes the letter L. Toes pointed, knees locked, no swinging and no hopping into it. Start the clock the moment your heels leave the ground, and stop it the moment they touch back down or your knees bend. That is your L-sit time. If your legs will not lift at all today, pull your knees into a tuck and time that instead. A tuck number is a real number, and it is where every strong L-sit in history started. Write your number down, because at the end of this video I will show you the hidden muscle this test actually measures, and it is not your abs.",
+   "narration": "10 SEC is the line between ordinary and wired. Reach it, and your hip flexor strength proves the point. Rush it, force it, fake the form, and your hip flexor strength pays for the shortcut. And here is the twist. If you are skinny, this test was built for your frame. Big guys bring muscle to it. You bring hip flexor strength, the thing this test actually grades. Today the map is simple: first the test, then the number, then the levers, and finally your time, where your number gets its verdict. Sit on the floor with your legs straight out in front of you. Place your hands flat beside your hips, fingers forward. Now press down hard through your palms, lock your elbows, and lift your straight legs off the floor until your body makes the letter L. Toes pointed, knees locked, no swinging and no hopping into it. Start the clock the moment your heels leave the ground, and stop it the moment they touch back down or your knees bend. That is your L-sit time. If your legs will not lift at all today, pull your knees into a tuck and time that instead. A tuck number is a real number, and it is where every strong L-sit in history started. Write your number down, because at the end of this video I will show you the hidden muscle this test actually measures, and it is not your abs.",
    "section": "THE TEST",
    "type": "art"
   },
@@ -101,7 +101,7 @@
    "music": "calm",
    "narration": "Here is the line. Ten seconds of clean, straight-leg L-sit is where a party trick becomes real compression strength. If you are tuck-only today, you are at the starting line, not the back of the pack, because the tuck trains the exact same system at a shorter lever. Five straight-leg seconds means the system is switching on and the lever is starting to obey you. Over fifteen seconds, you own a level of hip and core control that most strong-looking gym guys cannot buy, because they never trained the one muscle this test exposes. And notice what is missing from this test. There is no weight to hide behind and no momentum to borrow. Just a lever, a clock, and a muscle most people do not know they have.",
    "section": "THE NUMBER",
-   "sub": "tuck only: the starting line - over 15 sec: serious compression",
+   "sub": "under 5 sec: the starting line - 5 to 15 sec: the lever is switching on - over 15 sec: serious compression",
    "type": "card"
   },
   {
@@ -129,6 +129,16 @@
      "title": "THE LEVER"
     },
     {
+     "at": 16,
+     "kind": "fact",
+     "lines": [
+      "Your hip flexor strength: a rope under load.",
+      "Tension travels through it. Slack kills the pull."
+     ],
+     "pos": "br",
+     "title": "A ROPE UNDER LOAD"
+    },
+    {
      "at": 21,
      "kind": "chip",
      "pos": "tr",
@@ -140,18 +150,12 @@
      "label": "OF YOUR BODYWEIGHT IS IN YOUR LEGS",
      "pos": "br",
      "text": "1/3"
-    },
-    {
-     "at": 33,
-     "kind": "chip",
-     "pos": "tr",
-     "text": "ABS JUST HOLD THE FRAME"
     }
    ],
    "check": 2,
    "lead_pause": 1.2,
    "music": "dark",
-   "narration": "Here is the secret this test exposes. Your abs do not lift your legs. They never did. The lifting is done by the hip flexors, a deep group of muscles running from your lower spine and pelvis down into the top of your thigh bones. Every time you raise a straight leg, those flexors are hauling roughly a third of your total bodyweight, because that is what two legs weigh. And they haul it at the worst possible angle, at the end of a long lever, with almost no help. Your abs have a different job in the L-sit. They brace your trunk into a rigid frame so the flexors have something solid to pull against. When your L-sit fails at four seconds, it is usually not your core giving up. It is a small, deep, untrained muscle reaching its limit while your abs watch. Train the flexor, and the letter L appears.",
+   "narration": "Here is the secret this test exposes. Your abs do not lift your legs. They never did. The lifting is done by the hip flexors, a deep group of muscles running from your lower spine and pelvis down into the top of your thigh bones. Every time you raise a straight leg, those flexors are hauling roughly a third of your total bodyweight, because that is what two legs weigh. And they haul it at the worst possible angle, at the end of a long lever, with almost no help. Your abs have a different job in the L-sit. They brace your trunk into a rigid frame so the flexors have something solid to pull against. When your L-sit fails at four seconds, it is usually not your core giving up.",
    "section": "THE LEVERS",
    "type": "art"
   },
@@ -181,6 +185,16 @@
      "kind": "bars",
      "pos": "br",
      "title": "TORQUE AT THE HIP"
+    },
+    {
+     "at": 16,
+     "kind": "fact",
+     "lines": [
+      "Why do I shake before I get tired?",
+      "Your hip flexor strength loses timing before it loses strength."
+     ],
+     "pos": "tr",
+     "title": "YOU ASKED"
     },
     {
      "asset": "spine_anatomy_plate.webp",
@@ -220,27 +234,27 @@
      "text": "LIGHT LEGS, CHEAPER LEVER"
     },
     {
-     "at": 9,
+     "at": 12,
      "kind": "chip",
      "pos": "br",
      "text": "GYMNASTS ARE BUILT LIKE YOU"
     },
     {
-     "at": 15,
+     "at": 18,
      "kind": "stat",
      "label": "LESS MASS AT THE END OF THE LEVER",
      "pos": "tr",
      "text": "LESS"
     },
     {
-     "at": 21,
+     "at": 24,
      "kind": "mark",
      "ok": true,
      "pos": "br",
      "text": "THIS TEST REWARDS YOUR BUILD"
     },
     {
-     "at": 27,
+     "at": 30,
      "kind": "chip",
      "pos": "tr",
      "text": "EVERY GRAM COSTS SECONDS HERE"
@@ -248,7 +262,7 @@
    ],
    "check": 2,
    "music": "drive",
-   "narration": "Now look at who dominates this movement in the real world. Gymnasts. Climbers. Calisthenics athletes. Almost none of them are big, and that is not a coincidence. The L-sit charges you by the kilo, and it charges at the far end of a long lever, where every extra gram of leg mass costs the most. A heavier guy with stronger-looking legs has to lift more leg with the same deep flexors, and his extra muscle sits in exactly the wrong place, out on the lever itself. Your legs are light. Your lever is cheap. The same flexor training that buys a big guy three seconds can buy you eight, because there is simply less of you to hold in the air. This is one of the rare tests in fitness where the skinny build is not the thing to overcome. It is the advantage itself.",
+   "narration": "Now look at who dominates this movement in the real world. Remember it. But first, the part that changes the whole grade. Gymnasts. Climbers. Calisthenics athletes. Almost none of them are big, and that is not a coincidence. The L-sit charges you by the kilo, and it charges at the far end of a long lever, where every extra gram of leg mass costs the most. A heavier guy with stronger-looking legs has to lift more leg with the same deep flexors, and his extra muscle sits in exactly the wrong place, out on the lever itself. Your legs are light. Your lever is cheap. The same flexor training that buys a big guy three seconds can buy you eight, because there is simply less of you to hold in the air.",
    "section": "THE LEVERS",
    "type": "art"
   },
@@ -277,23 +291,34 @@
      "title": "THE ONLY BRIDGE"
     },
     {
+     "at": 19,
+     "items": [
+      [
+       "MORE MUSCLE",
+       61,
+       "red"
+      ],
+      [
+       "MORE WIRING",
+       83,
+       "cyan"
+      ]
+     ],
+     "kind": "bars",
+     "pos": "br",
+     "title": "SIZE VS SYSTEM"
+    },
+    {
      "at": 22,
      "kind": "chip",
      "pos": "tr",
      "text": "DESK LIFE WEAKENS IT DAILY"
-    },
-    {
-     "at": 28,
-     "kind": "mark",
-     "ok": true,
-     "pos": "br",
-     "text": "STRONG FLEXOR, PROTECTED BACK"
     }
    ],
    "check": 2,
    "lead_pause": 1.2,
    "music": "dark",
-   "narration": "One detail makes the hip flexor special. The deepest of them, the psoas, is the only muscle in your body that connects your spine directly to your legs. It starts on the vertebrae of your lower back, threads through your pelvis, and anchors to the top of your thigh. That means every L-sit is also a spine exercise, whether you want it to be or not. A weak, untrained psoas leaves the lower back to absorb forces it was never meant to handle alone, which is why people with desk jobs and weak flexors so often feel fragile through the middle. A strong one stitches the top half of you to the bottom half. When you train this test, you are not chasing a circus trick. You are reinforcing the single bridge between your spine and your stride.",
+   "narration": "One detail makes the hip flexor special. The deepest of them, the psoas, is the only muscle in your body that connects your spine directly to your legs. It starts on the vertebrae of your lower back, threads through your pelvis, and anchors to the top of your thigh. That means every L-sit is also a spine exercise, whether you want it to be or not. A weak, untrained psoas leaves the lower back to absorb forces it was never meant to handle alone, which is why people with desk jobs and weak flexors so often feel fragile through the middle. Not yet. Before the verdict, look at the system under the number. That is only half the story. What comes next reveals the rest. A strong one stitches the top half of you to the bottom half.",
    "section": "THE LEVERS",
    "type": "art"
   },
@@ -355,7 +380,7 @@
    ],
    "check": 3,
    "music": "dark",
-   "narration": "Here are the five mistakes destroying your hip flexor strength. First, bending the knees the moment it gets hard. A bent leg is a shorter lever and a different exercise, so cut the set instead and rest. Second, leaning your shoulders back behind your hands, which quietly moves the load off the flexors and onto your arms. Third, holding your breath. A braced, breathing trunk keeps the frame rigid, and a rigid frame is what the flexors pull against. Fourth, living in the tuck forever. The tuck builds the base, but you must spend a few seconds every session reaching for one straight leg, then two, or the full lever never gets its signal. Fifth, never training the flexor directly. Seated leg lifts over a dumbbell or a water bottle, slow and controlled, build the exact muscle this test exposes. Small muscle, direct work, fast results.",
+   "narration": "Here are the five mistakes destroying your hip flexor strength. First, bending the knees the moment it gets hard. A bent leg is a shorter lever and a different exercise, so cut the set instead and rest. Second, leaning your shoulders back behind your hands, which quietly moves the load off the flexors and onto your arms. Third, holding your breath. A braced, breathing trunk keeps the frame rigid, and a rigid frame is what the flexors pull against. Fourth, living in the tuck forever. The tuck builds the base, but you must spend a few seconds every session reaching for one straight leg, then two, or the full lever never gets its signal. Fifth, never training the flexor directly. Seated leg lifts over a dumbbell or a water bottle, slow and controlled, build the exact muscle this test exposes. Small muscle, direct work, fast results. Hold that thought. This is where the test is really decided. More muscle walked into this test than you will ever carry. It changed nothing. Your hip flexor strength decided it today. If the hip pinches sharply in the fold, stop. Joint pain is a stop signal. If this test told you the truth about your body, hit like for the next one.",
    "section": "YOUR TIME",
    "type": "art"
   },
@@ -386,7 +411,7 @@
      "title": "YOUR VERDICT"
     },
     {
-     "at": 21,
+     "at": 32,
      "kind": "mark",
      "ok": true,
      "pos": "br",
@@ -396,7 +421,7 @@
    "check": 3,
    "lead_pause": 1.2,
    "music": "calm",
-   "narration": "So, your number. Tuck only today: your flexors are untrained, and that is the fastest-moving starting point in this whole series, because the wiring adapts in weeks. A few straight-leg seconds: the lever is switching on, and your job is to collect more honest seconds, not longer sloppy ones. Ten seconds clean: you own a real L-sit that most people will never have. Over fifteen: your compression strength is genuinely elite for your size. Whatever you got, put it in the comments. Just the number, and whether it was tuck or straight. In thirty days we sit back down on this floor and measure the lever again.",
+   "narration": "So, your number. Tuck only today: your flexors are untrained, and that is the fastest-moving starting point in this whole series, because the wiring adapts in weeks. A few straight-leg seconds: the lever is switching on, and your job is to collect more honest seconds, not longer sloppy ones. Ten seconds clean: you own a real L-sit that most people will never have. Over fifteen: your compression strength is genuinely elite for your size. Wherever your number landed, here is your starting move. Under 5 sec: start with Tuck l-sit hold, short and clean, three days a week. Above it: Tuck l-sit hold at full quality, and chase the next band. Post the pair at retest: today's number, day-30 number. Whatever you got, put it in the comments. Just the number, and whether it was tuck or straight. In thirty days we sit back down on this floor and measure the lever again.",
    "section": "YOUR TIME",
    "type": "art"
   },
