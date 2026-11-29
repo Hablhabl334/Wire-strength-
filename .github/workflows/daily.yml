@@ -85,13 +85,13 @@ jobs:
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$REPO/commits?path=state.json&since=${TODAY}T00:00:00Z&per_page=5" | jq 'length' 2>/dev/null || echo "0")
-        echo "state.json commits today: $STATE_COMMITS"
-        if [ "$STATE_COMMITS" -gt 0 ]; then
-          echo "should_run=false"
-          echo "should_run=false" >> "$GITHUB_OUTPUT"
-          exit 0
-      fi
-      RESPONSE=$(curl -sS \
+          echo "state.json commits today: $STATE_COMMITS"
+          if [ "$STATE_COMMITS" -gt 0 ]; then
+            echo "should_run=false"
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          RESPONSE=$(curl -sS \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$REPO/actions/workflows/daily.yml/runs?created=>=$TODAY&status=completed&per_page=100")
@@ -143,12 +143,12 @@ jobs:
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$REPO/commits?path=state.json&since=${TODAY}T00:00:00Z&per_page=5" | jq 'length' 2>/dev/null || echo "0")
-        echo "state.json commits today (re-check): $STATE_COMMITS"
-        if [ "$STATE_COMMITS" -gt 0 ]; then
-          echo "proceed=false"
-          echo "proceed=false" >> "$GITHUB_OUTPUT"
-          exit 0
-      fi
+          echo "state.json commits today (re-check): $STATE_COMMITS"
+          if [ "$STATE_COMMITS" -gt 0 ]; then
+            echo "proceed=false"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           RESPONSE=$(curl -sS 
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
