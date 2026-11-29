@@ -219,6 +219,72 @@ def _learn_block(meta):
     return "\n".join(lines)
 
 
+# ---------- research block: the in-video study, linked (Pound for Pound steal) ----------
+# The description lists the ONE study the video itself shows on its study
+# card, with its plain-English finding and a verified link when one is
+# stored in citations.json ("url"). The pick mirrors render5._pick_citation
+# stage 1 exactly (episode-level key hits, fact beats weighted 2x, >= 3
+# hits), so the description can never cite a study the video does not show.
+_CITATIONS = None
+
+
+def _citations():
+    global _CITATIONS
+    if _CITATIONS is None:
+        try:
+            _CITATIONS = json.load(open(os.path.join(ROOT, "assets", "citations.json")))
+        except Exception:
+            _CITATIONS = []
+    return _CITATIONS
+
+
+def _pick_citation(meta):
+    scenes = [sc for sc in (meta.get("scenes") or []) if sc.get("type") != "anim"]
+    best, best_hits = None, 2  # require >= 3 episode-level key hits
+    for cite in _citations():
+        keys = set(cite.get("keys", []))
+        if not keys:
+            continue
+        hits = 0
+        for sc in scenes:
+            nw = set(re.findall(r"[a-z]+", sc.get("narration", "").lower()))
+            hits += len(keys & nw)
+            for b in sc.get("beats", []):
+                if b.get("kind") == "fact":
+                    fw = set(re.findall(r"[a-z]+", (b.get("title", "") + " " +
+                                 " ".join(b.get("lines", []))).lower()))
+                    hits += 2 * len(keys & fw)
+        if hits > best_hits:
+            best, best_hits = cite, hits
+    return best
+
+
+def _research_block(meta):
+    cite = _pick_citation(meta)
+    if not cite:
+        return ""
+    raw = str(cite.get("cite", "")).strip()
+    m = re.search(r"(\d{4})", raw)
+    year = m.group(1) if m else ""
+    name = re.sub(r"\s*[·•\-–—]?\s*\d{4}\s*$", "", raw).strip().title()
+    name = name.replace(" Et Al.", " et al.")
+    line = f"{name} ({year})" if year else name
+    journal = str(cite.get("journal", "")).strip()
+    if journal:
+        line += f", {journal}"
+    finding = str(cite.get("finding", "")).strip()
+    if finding:
+        line += f" — {finding}"
+    pill = str(cite.get("pill", "")).strip()
+    if pill:
+        line += f" ({pill})"
+    lines = ["📚 Research mentioned:", line]
+    url = str(cite.get("url", "")).strip()
+    if url:
+        lines.append(url)
+    return "\n".join(lines)
+
+
 def build_description(meta):
     cfg = _cfg()
     core = strip_hashtags(meta.get("description", "").strip())
@@ -240,6 +306,9 @@ def build_description(meta):
         for start, label in chapters:
             lines.append(f"{fmt_ts(start)} {label}")
         parts.append("\n".join(lines))
+    research_block = _research_block(meta)
+    if research_block:
+        parts.append(research_block)
     disclaimer = cfg.get("disclaimer", "")
     if disclaimer:
         parts.append(disclaimer)
