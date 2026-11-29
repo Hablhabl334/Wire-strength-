@@ -246,12 +246,16 @@ LAST_MUSIC = []   # music titles this episode used, in order of first use
 # -stream_loop -1 + atrim + 0.8s fades, -14 LUFS master) - only the file
 # each mood resolves to changes.
 MUSIC_POOLS = {
-    "calm": ["bed_calm.mp3", "calm_sovereign.mp3", "calm_clean-soul.mp3",
-             "calm_sincerely.mp3", "calm_beauty-flow.mp3"],
-    "drive": ["bed_drive.mp3", "drive_funkorama.mp3", "drive_loopster.mp3",
-              "drive_style-funk.mp3", "drive_got-funk.mp3"],
-    "dark": ["bed_dark.mp3", "dark_crypto.mp3", "dark_stay-the-course.mp3",
-             "dark_lightless-dawn.mp3", "dark_oppressive-gloom.mp3"],
+    # Pool rebuild 2026-11-29 (owner ear verdict): every slot must carry a
+    # pulse near its mood's original. Clean Soul (pulse 0.10, beatless),
+    # Stay the Course (0.45, drone) and Lightless Dawn (0.54) left the
+    # rotation; Easy Lemon / Volatile Reaction / The Descent joined.
+    "calm": ["bed_calm.mp3", "calm_beauty-flow.mp3", "calm_sovereign.mp3",
+             "calm_sincerely.mp3", "calm_easy-lemon.mp3"],
+    "drive": ["bed_drive.mp3", "drive_style-funk.mp3", "drive_got-funk.mp3",
+              "drive_funkorama.mp3", "drive_loopster.mp3"],
+    "dark": ["bed_dark.mp3", "dark_crypto.mp3", "dark_oppressive-gloom.mp3",
+             "dark_volatile-reaction.mp3", "dark_the-descent.mp3"],
 }
 MUSIC_TITLES = {
     "bed_calm.mp3": "Wallpaper", "calm_sovereign.mp3": "Sovereign",
@@ -264,6 +268,9 @@ MUSIC_TITLES = {
     "dark_stay-the-course.mp3": "Stay the Course",
     "dark_lightless-dawn.mp3": "Lightless Dawn",
     "dark_oppressive-gloom.mp3": "Oppressive Gloom",
+    "calm_easy-lemon.mp3": "Easy Lemon",
+    "dark_volatile-reaction.mp3": "Volatile Reaction",
+    "dark_the-descent.mp3": "The Descent",
 }
 
 # Gap 3: annotation ON the picture. assets/anchors.json (authored at
@@ -1516,8 +1523,38 @@ def anim_frames(script, scene, tmp, idx, tag=None):
 # per-track target -11.8 dB mean -> stem -27.7 dB mean / -26.1 LUFS
 # (gap 2.6 dB), and MASTER_MAKEUP_DB 9 dB -> master -14.23 LUFS,
 # both measured through the real mastering chain.
-BED_NORM_TARGET_DB = -11.8
-MASTER_MAKEUP_DB = 9.0
+#
+# v6.5 (2026-11-29, Habl's ear overruled the meters): the v6.4 mix
+# measured on-target (ep 7 stem gap 3.64 dB, master -14.11 LUFS)
+# but he still heard the bed as too quiet - it sat at the quiet end
+# of the reference range and, unlike theirs (LRA ~3.4, never dips),
+# our bed breathed and fell away in pauses and quiet sections (the
+# calm slot's track opening sits ~3.6 dB under the dark section).
+# Two moves: (1) per-track target raised +2.0 dB so the stem gap
+# lands at ~1.5 dB, the present end of the reference range;
+# (2) a gentle bus compressor on the assembled bed (BED_BUS_FILTER)
+# lifts the floor - quiet sections rise ~1 dB MORE than loud ones
+# and the bed's LRA shrinks. Calibrated on the ep 7 preview stems:
+# stem -28.42 -> -24.30 LUFS (gap 5.67 -> 1.55 dB vs the preview's
+# voice stems), bed LRA 5.0 -> 3.9 LU, bed level during narration
+# pauses +3.96 dB, calm section +4.87 dB vs dark's +3.92. The hotter
+# bed pushes the master up (+1.6 LUFS on this preview - a third of
+# it is bed-only pause), so MASTER_MAKEUP_DB is trimmed 9 -> 6.9 to
+# hold the -14.2 LUFS master; the voice chain itself is untouched.
+#
+# v6.7 (2026-11-29, pool rebuild + recalibration): pools rebuilt
+# around the originals' pulse (see MUSIC_POOLS note); ep 7's new
+# slot 2 (Sovereign / Got Funk / Oppressive Gloom) ran the bed HOT -
+# stem -22.60 LUFS vs voice -23.55 (gap -0.95 dB, bed over voice).
+# Recalibrated on the full-episode stems: BED_NORM_TARGET_DB
+# -9.8 -> -13.7 gives bed stem -25.34 LUFS / mean -27.4 dB (gap
+# 1.79 dB, inside the 1.2-2.0 target), and MASTER_MAKEUP_DB
+# 6.9 -> 7.9 restores the master: measured mix -14.09 LUFS,
+# TP -1.32 dBTP at the 0.80 ceiling (kept). Voice chain untouched.
+BED_NORM_TARGET_DB = -13.7
+MASTER_MAKEUP_DB = 7.9
+BED_BUS_FILTER = ("acompressor=threshold=0.07:ratio=4:attack=50:"
+                  "release=500:makeup=1.4,alimiter=limit=0.89:level=false")
 _BED_RMS_CACHE = {}
 
 def _track_mean_db(path):
@@ -1582,7 +1619,10 @@ def music_track(plan, total, tmp, ep_id=0):
         filters.append(f"[{i}:a]atrim=0:{secs:.1f},asetpts=PTS-STARTPTS,{norm}volume=0.16,"
                        f"afade=t=in:st=0:d=0.8,afade=t=out:st={max(0.0, secs - 0.8):.1f}:d=0.8[a{i}]")
     chain = "".join(f"[a{i}]" for i in range(len(merged)))
-    fc = ";".join(filters) + f";{chain}concat=n={len(merged)}:v=0:a=1[out]"
+    # v6.5: bed bus - gentle compression + makeup on the ASSEMBLED
+    # stem lifts the floor (quiet sections / track openings) toward
+    # the loud sections before the limiter caps the peaks.
+    fc = ";".join(filters) + f";{chain}concat=n={len(merged)}:v=0:a=1[raw];[raw]{BED_BUS_FILTER}[out]"
     out = os.path.join(tmp, "music.wav")
     run(["ffmpeg", "-y"] + inputs + ["-filter_complex", fc, "-map", "[out]",
          "-t", f"{total:.1f}", "-c:a", "pcm_s16le", out])
@@ -2409,10 +2449,13 @@ def render5(script_path, out_path):
     # Mastering chain measured against the reference channel (-14.1..-14.5 LUFS):
     # hard voice compression first (their narrator has a low crest factor), then
     # mix, make-up gain and a true limiter with level compensation OFF.
+    # v6.5: final limiter ceiling 0.89 -> 0.80 - the mix peak is limiter-bound,
+    # and AAC overshoot on the clamped transient measured -0.17 dBTP at 0.89;
+    # 0.80 restores true-peak headroom (<= -0.3 dBTP) at no loudness cost.
     run(["ffmpeg", "-y", "-i", body, "-i", mus,
          "-filter_complex",
          "[0:a]highpass=f=70,equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=0.35:ratio=4:attack=3:release=100,alimiter=limit=0.7:level=false[vox];"
-         f"[vox][1:a]amix=inputs=2:duration=first:normalize=0,volume={MASTER_MAKEUP_DB:g}dB,alimiter=limit=0.89:level=false[a]",
+         f"[vox][1:a]amix=inputs=2:duration=first:normalize=0,volume={MASTER_MAKEUP_DB:g}dB,alimiter=limit=0.80:level=false[a]",
          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", out_path])
     print("rendered v5:", out_path, f"{total:.0f}s")
     LAST_USED[:] = sorted(f for f, c in _USED.items() if c > 0)
