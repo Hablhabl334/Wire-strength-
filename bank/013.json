@@ -21,26 +21,26 @@
   {
    "beats": [
     {
-     "at": 2,
+     "at": 19,
      "kind": "chip",
      "pos": "tr",
      "text": "A TOWEL OVER A BAR"
     },
     {
-     "at": 7,
+     "at": 24,
      "kind": "chip",
      "pos": "br",
      "text": "FINGERS ONLY. NO BAR GRIP."
     },
     {
-     "at": 12,
+     "at": 29,
      "kind": "stat",
      "label": "WRITE IT DOWN",
      "pos": "tr",
      "text": "YOUR TIME"
     },
     {
-     "at": 19,
+     "at": 36,
      "kind": "fact",
      "lines": [
       "The bar was helping you.",
@@ -50,7 +50,7 @@
      "title": "WHAT THE TOWEL REMOVES"
     },
     {
-     "at": 27,
+     "at": 44,
      "kind": "mark",
      "ok": true,
      "pos": "tr",
@@ -60,7 +60,7 @@
    "check": 0,
    "cycle": 3.0,
    "music": "dark",
-   "narration": "Drape a towel | over a bar. | Grab both ends. | Fingers wrapped hard. | Lift your feet. | Start your clock. | Hang from the towel | until your fingers | open on their own. | No gripping the bar. | No resting your thumbs. | That time | is your number. | Got it? | Remember it. | If you did | the dead hang test, | this will feel | shockingly harder. | The bar let | your whole hand work. | The towel fires | your fingers alone, | and the cables | that drive them | are smaller, | older technology | in your body. | Today they get graded.",
+   "narration": "The line is 20 SEC. | Hit it, and your finger | tendons are officially wired. | Get this wrong and the | cost lands on your finger | tendons, not your muscles. | And here is the twist. | If you are skinny, | this test was built for | your frame. | Big guys bring muscle. | You bring finger tendons. | Today the map is simple: | first the test, | then the number, | then finger cables, | and finally your verdict. | Drape a towel | over a bar. | Grab both ends. | Fingers wrapped hard. | Lift your feet. | Start your clock. | Hang from the towel | until your fingers | open on their own. | No gripping the bar. | No resting your thumbs. | That time | is your number. | Got it? | Remember it. | If you did | the dead hang test, | this will feel | shockingly harder. | The bar let | your whole hand work. | The towel fires | your fingers alone, | and the cables | that drive them | are smaller, | older technology | in your body. | Today they get graded.",
    "poses": [
     "ren_hang_side_relaxed.webp",
     "ren_hang_side_active.webp",
@@ -124,7 +124,7 @@
      "kind": "swap"
     },
     {
-     "at": 14,
+     "at": 18,
      "kind": "fact",
      "lines": [
       "Pulleys hold tendons to bone.",
@@ -134,20 +134,30 @@
      "title": "THE PULLEY SYSTEM"
     },
     {
-     "at": 22,
+     "at": 25,
+     "kind": "fact",
+     "lines": [
+      "Your finger tendons: a signal wire.",
+      "The message matters more than the muscle."
+     ],
+     "pos": "br",
+     "title": "A SIGNAL WIRE"
+    },
+    {
+     "at": 26,
      "kind": "stat",
      "label": "FROM ONE SMALL SYSTEM",
      "pos": "br",
      "text": "BODYWEIGHT"
     },
     {
-     "at": 30,
+     "at": 34,
      "kind": "chip",
      "pos": "tr",
      "text": "FLEXOR TENDONS DO THE PULLING"
     },
     {
-     "at": 37,
+     "at": 41,
      "kind": "mark",
      "ok": true,
      "pos": "br",
@@ -157,7 +167,7 @@
    "check": 2,
    "lead_pause": 1.2,
    "music": "dark",
-   "narration": "Your fingers are a winch system. The muscles live in your forearm, and their tendons run through your wrist and along each finger like cables through a tunnel. Holding those cables tight against the bone are small rings of tissue called pulleys. Without pulleys, the tendon would bowstring away from the finger and your grip would leak force. With them, a squeeze in your forearm becomes crushing pressure at your fingertips. The towel hang loads this whole system at once: flexor tendons pulling, pulleys bracing, every finger sharing your bodyweight. Climbers obsess over this anatomy because their sport hangs entirely from it. Now you know why your time was short. You asked a winch built for tools to hold a falling body, and it answered honestly. The pulleys deserve one more moment of respect, because they explain the training rules. A pulley under sudden maximal load is the one structure in this episode that can be genuinely hurt by enthusiasm, which is why climbers warm their fingers up like violinists and build loads over seasons. Your progression is gentle for anatomical reasons, not motivational ones. Treat the system like precision equipment and it will serve you for decades without a single complaint.",
+   "narration": "Your fingers are a winch system. The muscles live in your forearm, and their tendons run through your wrist and along each finger like cables through a tunnel. Holding those cables tight against the bone are small rings of tissue called pulleys. Without pulleys, the tendon would bowstring away from the finger and your grip would leak force. That is only half the story. What comes next reveals the rest. With them, a squeeze in your forearm becomes crushing pressure at your fingertips. The towel hang loads this whole system at once: flexor tendons pulling, pulleys bracing, every finger sharing your bodyweight. Climbers obsess over this anatomy because their sport hangs entirely from it. Now you know why your time was short. You asked a winch built for tools to hold a falling body, and it answered honestly. The pulleys deserve one more moment of respect, because they explain the training rules. A pulley under sudden maximal load is the one structure in this episode that can be genuinely hurt by enthusiasm, which is why climbers warm their fingers up like violinists and build loads over seasons.",
    "section": "FINGER CABLES",
    "type": "art"
   },
@@ -201,6 +211,16 @@
      "text": "NO HELP"
     },
     {
+     "at": 25,
+     "kind": "fact",
+     "lines": [
+      "Why do bigger guys beat me at some tests?",
+      "They bring size. This one grades finger tendons, not size."
+     ],
+     "pos": "tr",
+     "title": "YOU ASKED"
+    },
+    {
      "at": 32,
      "kind": "chip",
      "pos": "br",
@@ -217,7 +237,7 @@
    "check": 2,
    "lead_pause": 1.2,
    "music": "calm",
-   "narration": "Why exactly is the towel so much harder than the bar? Three reasons. First, thickness: a bunched towel is a fat grip, and fat grips force the forearm to recruit far more of itself just to stay closed. Second, instability: the towel shifts and rolls, so your fingers must constantly re-grip in tiny adjustments, which is extra work no bar ever asks for. Third, friction: on a bar, the steel helps you. On cloth, your fingers manufacture all the friction themselves. Put together, the towel hang is less a test of your best squeeze and more a test of sustained finger endurance, the cables holding tension while the system squirms. That endurance is exactly what transfers to carrying, climbing, grappling and every real-world grip that does not come with a knurled steel bar. There is a quieter benefit training fingers brings: your forearms learn endurance at low cost to the rest of you. A towel hang session barely touches your legs, back or lungs, so it can live on days when everything else needs rest. Small, frequent, recoverable sessions are the natural habitat of tendon training, and the finger system is the most schedulable of them all. It is the easiest daily habit on this channel to keep, and habits kept are the only ones that compound.",
+   "narration": "Why exactly is the towel so much harder than the bar? Three reasons. First, thickness: a bunched towel is a fat grip, and fat grips force the forearm to recruit far more of itself just to stay closed. Second, instability: the towel shifts and rolls, so your fingers must constantly re-grip in tiny adjustments, which is extra work no bar ever asks for. Third, friction: on a bar, the steel helps you. On cloth, your fingers manufacture all the friction themselves. Put together, the towel hang is less a test of your best squeeze and more a test of sustained finger endurance, the cables holding tension while the system squirms. That endurance is exactly what transfers to carrying, climbing, grappling and every real-world grip that does not come with a knurled steel bar. There is a quieter benefit training fingers brings: your forearms learn endurance at low cost to the rest of you. A towel hang session barely touches your legs, back or lungs, so it can live on days when everything else needs rest. Small, frequent, recoverable sessions are the natural habitat of tendon training, and the finger system is the most schedulable of them all.",
    "section": "FINGER CABLES",
    "type": "art"
   },
@@ -231,7 +251,7 @@
      "text": "THE OLDEST GRIP"
     },
     {
-     "at": 9,
+     "at": 12,
      "kind": "fact",
      "lines": [
       "The refusal to open.",
@@ -242,17 +262,17 @@
     },
     {
      "asset": "ren_finger_hang.webp",
-     "at": 15,
+     "at": 18,
      "kind": "swap"
     },
     {
-     "at": 22,
+     "at": 25,
      "kind": "chip",
      "pos": "tr",
      "text": "FIRST TO GO WHEN LIFE GOES SOFT"
     },
     {
-     "at": 28,
+     "at": 31,
      "kind": "mark",
      "ok": true,
      "pos": "br",
@@ -262,7 +282,7 @@
    "check": 2,
    "lead_pause": 1.2,
    "music": "dark",
-   "narration": "Put the towel down for a second and look at the bigger map. Grip comes in families: the crushing grip that closes a hand, the pinching grip of thumb against fingers, and the support grip that simply refuses to open, which is what every hang on this channel grades. Support grip is the oldest of the three. It carried tools, weapons, ropes and children through all of human history, and it is the first to go when life goes soft. The towel hang is its purest modern test, because cloth removes every trick and leaves only the refusal to open. Train that refusal and you are not just passing a test. You are keeping an ancient human capability switched on.",
+   "narration": "Put the towel down for a second and look at the bigger map. Hold that number. What it means depends on what happens next: your verdict. Grip comes in families: the crushing grip that closes a hand, the pinching grip of thumb against fingers, and the support grip that simply refuses to open, which is what every hang on this channel grades. Support grip is the oldest of the three. It carried tools, weapons, ropes and children through all of human history, and it is the first to go when life goes soft. The towel hang is its purest modern test, because cloth removes every trick and leaves only the refusal to open. Train that refusal and you are not just passing a test. You are keeping an ancient human capability switched on.",
    "section": "FINGER CABLES",
    "type": "art"
   },
@@ -299,6 +319,24 @@
      "title": "TOWEL HANG BY BODYWEIGHT"
     },
     {
+     "at": 18,
+     "items": [
+      [
+       "MORE MUSCLE",
+       64,
+       "red"
+      ],
+      [
+       "MORE WIRING",
+       89,
+       "cyan"
+      ]
+     ],
+     "kind": "bars",
+     "pos": "br",
+     "title": "SIZE VS SYSTEM"
+    },
+    {
      "at": 23,
      "kind": "stat",
      "label": "MORE SESSIONS PER WEEK",
@@ -306,7 +344,7 @@
      "text": "RECOVERY"
     },
     {
-     "at": 30,
+     "at": 34,
      "kind": "mark",
      "ok": true,
      "pos": "br",
@@ -316,7 +354,7 @@
    "check": 2,
    "lead_pause": 1.2,
    "music": "dark",
-   "narration": "Your advantage matters even more here, because the cables are smaller. Finger tendons carry your whole body through a system built at the scale of a hand. Every kilo you do not weigh is load those small pulleys never feel. Heavy lifters with mighty bar grips often slip off a towel embarrassingly fast: their fingers were never the strong link, the bar was. Your lighter frame lets you train this system frequently without tearing it down, and frequency is how tendons everywhere in the body prefer to learn. Climbers figured this out long ago: the best finger strength in the world belongs to light athletes who hang a little almost every day. That description fits your build and, soon, your routine. Five quiet minutes with a towel beats a heroic session you never repeat.",
+   "narration": "Your advantage matters even more here, because the cables are smaller. Finger tendons carry your whole body through a system built at the scale of a hand. Every kilo you do not weigh is load those small pulleys never feel. Heavy lifters with mighty bar grips often slip off a towel embarrassingly fast: their fingers were never the strong link, the bar was. Your lighter frame lets you train this system frequently without tearing it down, and frequency is how tendons everywhere in the body prefer to learn. Climbers figured this out long ago: the best finger strength in the world belongs to light athletes who hang a little almost every day. That description fits your build and, soon, your routine. Keep your number close. The next part decides what it is worth, so stay with me. Five quiet minutes with a towel beats a heroic session you never repeat.",
    "section": "FINGER CABLES",
    "type": "art"
   },
@@ -385,7 +423,7 @@
    "check": 3,
    "lead_pause": 1.2,
    "music": "dark",
-   "narration": "The progression respects the pulleys, because finger tendons are the divas of this channel: strong, essential, and slow to forgive greed. Start with two thinner towels, one per hand, feet lightly assisting if twenty seconds is impossible. Progress to one thicker towel, then to longer hangs, then toward one-arm assisted work over months, not days. Most sessions should end about five seconds before your fingers would open, so the tissue stays fresh enough to train again soon. Sharp pain inside a finger is an absolute stop, not a challenge. Pulleys remodel slowly and complain loudly when rushed. Treat them like the precision equipment they are, and they will quietly become some of the strongest tissue you own. Setup details for honest numbers: use the same towel, folded the same way, over the same bar, and dry hands every time. Cloth thickness changes the difficulty as surely as weight on a barbell, and sweaty palms can halve your time for reasons that have nothing to do with your tendons. Control the setup and the clock becomes a measuring instrument instead of a mood.",
+   "narration": "The progression respects the pulleys, because finger tendons are the divas of this channel: strong, essential, and slow to forgive greed. Start with two thinner towels, one per hand, feet lightly assisting if twenty seconds is impossible. Progress to one thicker towel, then to longer hangs, then toward one-arm assisted work over months, not days. Most sessions should end about five seconds before your fingers would open, so the tissue stays fresh enough to train again soon. Sharp pain inside a finger is an absolute stop, not a challenge. Pulleys remodel slowly and complain loudly when rushed. Treat them like the precision equipment they are, and they will quietly become some of the strongest tissue you own. Setup details for honest numbers: use the same towel, folded the same way, over the same bar, and dry hands every time. Cloth thickness changes the difficulty as surely as weight on a barbell, and sweaty palms can halve your time for reasons that have nothing to do with your tendons. Control the setup and the clock becomes a measuring instrument instead of a mood. Remember it. But first, the part that changes the whole grade. The big guy brought more muscle. It was never the muscle. Your finger tendons were built for this. If a finger pulley pops or aches sharply, stop. Tendons heal on weeks, not days. Hit like if you train the cable, not the mirror. More tests are coming.",
    "section": "YOUR VERDICT",
    "type": "art"
   },
@@ -410,14 +448,14 @@
      "title": "YOUR VERDICT"
     },
     {
-     "at": 18,
+     "at": 30,
      "kind": "mark",
      "ok": true,
      "pos": "br",
      "text": "COMMENT YOUR NUMBER"
     },
     {
-     "at": 25,
+     "at": 37,
      "kind": "chip",
      "pos": "tr",
      "text": "JUST THE SECONDS"
@@ -426,7 +464,7 @@
    "check": 3,
    "lead_pause": 1.2,
    "music": "calm",
-   "narration": "So, your time. Under ten seconds: your finger cables are beginners, and the gentle ladder you just heard was designed for you. Ten to twenty: the winch is waking up, and consistent short hangs will push you over the line. Twenty to forty: you are wired, with finger endurance most people never build. Over forty: climber-grade, the kind of grip that makes every other test on this channel easier. Comment your seconds, just the number. Retest in thirty days, same towel, same setup. Small cables, trained patiently, become a reputation: the skinny guy whose hands never let go. Post the pair at retest: old seconds, new seconds. Finger pairs move slowly, and every second of them is earned in a way barbell numbers never are.",
+   "narration": "So, your time. Under ten seconds: your finger cables are beginners, and the gentle ladder you just heard was designed for you. Ten to twenty: the winch is waking up, and consistent short hangs will push you over the line. Twenty to forty: you are wired, with finger endurance most people never build. Over forty: climber-grade, the kind of grip that makes every other test on this channel easier. Hold that thought. This is where the test is really decided. Wherever your number landed, here is your starting move. Under 10 sec: start with Towel hang, short and clean, three days a week. Above it: Towel hang at full quality, and chase the next band. Comment your seconds, just the number. Retest in thirty days, same towel, same setup. Small cables, trained patiently, become a reputation: the skinny guy whose hands never let go. Post the pair at retest: old seconds, new seconds. Finger pairs move slowly, and every second of them is earned in a way barbell numbers never are.",
    "section": "YOUR VERDICT",
    "type": "art"
   },
