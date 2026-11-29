@@ -23,19 +23,19 @@
    "asset": "ren_jump_peak.webp",
    "beats": [
     {
-     "at": 2,
+     "at": 27,
      "kind": "chip",
      "pos": "tr",
      "text": "JUST A WALL"
     },
     {
-     "at": 7,
+     "at": 32,
      "kind": "chip",
      "pos": "br",
      "text": "TWO MARKS"
     },
     {
-     "at": 13,
+     "at": 38,
      "kind": "fact",
      "lines": [
       "Two marks on a wall.",
@@ -45,14 +45,14 @@
      "title": "THE TEST"
     },
     {
-     "at": 19,
+     "at": 44,
      "kind": "mark",
      "ok": true,
      "pos": "br",
      "text": "WRITE YOUR NUMBER DOWN"
     },
     {
-     "at": 25,
+     "at": 50,
      "kind": "chip",
      "pos": "tr",
      "text": "NO APPS NEEDED"
@@ -60,7 +60,7 @@
    ],
    "check": 0,
    "music": "dark",
-   "narration": "Find a wall. Stand sideways next to it, reach up as high as you can, and touch the wall at the very top of your reach. That first mark is your standing reach. Now step half a step back, dip down fast, and jump as high as you possibly can. Touch the wall at the very peak of the jump and make your second mark. The distance between those two marks is your vertical jump height. No guessing, no apps, no expensive equipment. Just two marks and one honest number, in centimeters or inches. If you have no chalk, wet your fingertips first. Water leaves a mark that lasts just long enough. Write your number down and keep it somewhere safe, because at the end of this video I am going to tell you exactly what that number says about the spring hidden inside your ankle, and why it matters far more than the size of your legs.",
+   "narration": "50 CM is the line between ordinary and wired. Reach it, and your Achilles stiffness proves the point. Most people fail this test before it starts: they train the mirror and let the Achilles stiffness quit early. And here is the twist. If you are skinny, this test was built for your frame. Big guys bring muscle to it. You bring Achilles stiffness, the thing this test actually grades. Today the map is simple: first the test, then the number, then the spring, and finally your height, where your number gets its verdict. Find a wall. Stand sideways next to it, reach up as high as you can, and touch the wall at the very top of your reach. That first mark is your standing reach. Now step half a step back, dip down fast, and jump as high as you possibly can. Touch the wall at the very peak of the jump and make your second mark. The distance between those two marks is your vertical jump height. No guessing, no apps, no expensive equipment. Just two marks and one honest number, in centimeters or inches. If you have no chalk, wet your fingertips first. Water leaves a mark that lasts just long enough. Write your number down and keep it somewhere safe, because at the end of this video I am going to tell you exactly what that number says about the spring hidden inside your ankle, and why it matters far more than the size of your legs.",
    "section": "THE TEST",
    "type": "art"
   },
@@ -130,19 +130,29 @@
     },
     {
      "at": 21,
+     "kind": "fact",
+     "lines": [
+      "Your Achilles stiffness: a bridge cable.",
+      "It holds the deck still while traffic crosses."
+     ],
+     "pos": "br",
+     "title": "BRIDGE CABLES"
+    },
+    {
+     "at": 25,
      "kind": "chip",
      "pos": "tr",
      "text": "STIFFNESS = ENERGY RETURNED"
     },
     {
-     "at": 27,
+     "at": 31,
      "kind": "stat",
      "label": "ENERGY AN EFFICIENT ACHILLES RETURNS",
      "pos": "br",
      "text": "90%+"
     },
     {
-     "at": 33,
+     "at": 37,
      "kind": "chip",
      "pos": "tr",
      "text": "SOFT SPRINGS LEAK"
@@ -151,7 +161,7 @@
    "check": 2,
    "lead_pause": 1.2,
    "music": "dark",
-   "narration": "Look at the back of your ankle. That thick cord running from your calf down into your heel bone is the Achilles tendon, the biggest spring in your entire body. When you dip down before a jump, you stretch that spring and load it with energy, exactly like pulling back a slingshot. When you leave the ground, the spring snaps back and returns that energy for free. Your muscles did not create that part of the power. The spring gave it back. The quality that decides everything here is stiffness. A stiff spring returns almost everything it stores. A soft spring leaks energy into wobble and heat, and your muscles pay the difference. Studies of tendon elasticity show that an efficient Achilles returns over ninety percent of the energy it absorbs during a jump. A soft one might hand back barely half. Same legs. Same effort. A completely different jump, decided by a cable most people never think about.",
+   "narration": "Look at the back of your ankle. That thick cord running from your calf down into your heel bone is the Achilles tendon, the biggest spring in your entire body. When you dip down before a jump, you stretch that spring and load it with energy, exactly like pulling back a slingshot. When you leave the ground, the spring snaps back and returns that energy for free. That was the number. But why does it break down there first? The answer is coming. Your muscles did not create that part of the power. The spring gave it back. The quality that decides everything here is stiffness. A stiff spring returns almost everything it stores. A soft spring leaks energy into wobble and heat, and your muscles pay the difference. Studies of tendon elasticity show that an efficient Achilles returns over ninety percent of the energy it absorbs during a jump. A soft one might hand back barely half. Same legs. Same effort.",
    "section": "THE SPRING",
    "type": "art"
   },
@@ -188,25 +198,25 @@
      "kind": "swap"
     },
     {
+     "at": 19,
+     "kind": "fact",
+     "lines": [
+      "Is a low number permanent?",
+      "No. Wiring adapts in weeks. Retest in thirty days and compare."
+     ],
+     "pos": "tr",
+     "title": "YOU ASKED"
+    },
+    {
      "at": 23,
      "kind": "chip",
      "pos": "tr",
      "text": "SIZE IS NOT THE GEARBOX"
-    },
-    {
-     "at": 30,
-     "kind": "fact",
-     "lines": [
-      "Equal muscle, unequal jump.",
-      "The difference is the spring."
-     ],
-     "pos": "br",
-     "title": "THE HIDDEN GAP"
     }
    ],
    "check": 2,
    "music": "calm",
-   "narration": "Here is the part nobody tells skinny guys. Your jump is a partnership between two very different parts. The calf muscle is the motor. It is small, and on a lean frame it will always look small, no matter how hard you train it. But the tendon is the transmission, and the transmission decides how much of the motor's power actually reaches the ground. Two guys can have the exact same calf size and jump twenty centimeters apart, purely because one spring is stiff and the other is soft. This is why some light guys seem to float and some big guys stay glued to the floor. Muscle size is the engine you can see. Tendon stiffness is the gearbox you cannot see. And here is the good news: gearboxes respond to training in a way that has nothing to do with how much you weigh or how big you look in a mirror. The spring does not care about your shirt size. It only cares about the load you feed it.",
+   "narration": "Here is the part nobody tells skinny guys. Your jump is a partnership between two very different parts. The calf muscle is the motor. It is small, and on a lean frame it will always look small, no matter how hard you train it. But the tendon is the transmission, and the transmission decides how much of the motor's power actually reaches the ground. Two guys can have the exact same calf size and jump twenty centimeters apart, purely because one spring is stiff and the other is soft. This is why some light guys seem to float and some big guys stay glued to the floor. Muscle size is the engine you can see. Tendon stiffness is the gearbox you cannot see. Keep your number close. The next part decides what it is worth, so stay with me.",
    "section": "THE SPRING",
    "type": "art"
   },
@@ -313,7 +323,7 @@
    "asset": "ren_eccentric_drop.webp",
    "beats": [
     {
-     "at": 3,
+     "at": 6,
      "kind": "mark",
      "ok": true,
      "pos": "tr",
@@ -321,31 +331,31 @@
     },
     {
      "asset": "ren_calf_raise.webp",
-     "at": 9,
+     "at": 12,
      "kind": "swap"
     },
     {
-     "at": 14,
+     "at": 17,
      "kind": "chip",
      "pos": "br",
      "text": "3 SESSIONS A WEEK"
     },
     {
-     "at": 20,
+     "at": 23,
      "kind": "mark",
      "ok": false,
      "pos": "tr",
      "text": "DEEP SLOW DIP = LEAKED SPRING"
     },
     {
-     "at": 26,
+     "at": 29,
      "kind": "mark",
      "ok": false,
      "pos": "br",
      "text": "DAILY SPRING WORK TEARS IT DOWN"
     },
     {
-     "at": 32,
+     "at": 35,
      "kind": "mark",
      "ok": true,
      "pos": "tr",
@@ -354,7 +364,7 @@
    ],
    "check": 3,
    "music": "dark",
-   "narration": "Here is your week. Three sessions, never on back-to-back days, because tendons rebuild slower than muscles and they need the gap between sessions to get stiffer. Session one is the pogo hops you just did with me. Session two is slow calf raises, three seconds up and three seconds down, until the spring burns deep in the ankle. Session three is five maximal jumps with full rest between them, quality over quantity, every jump an attempt at your best mark. Now the three mistakes that kill this faster than anything. Sinking into a deep, slow squat before you jump leaks the spring, so dip quick and shallow instead. Training the spring every single day tears it down instead of building it up, because the cable adapts on rest days, not training days. And soft, cushioned shoes eat the energy before your tendon can store it, so jump in flat shoes or barefoot whenever you can.",
+   "narration": "Hold that number. What it means depends on what happens next: your height. Here is your week. Three sessions, never on back-to-back days, because tendons rebuild slower than muscles and they need the gap between sessions to get stiffer. Session one is the pogo hops you just did with me. Session two is slow calf raises, three seconds up and three seconds down, until the spring burns deep in the ankle. Session three is five maximal jumps with full rest between them, quality over quantity, every jump an attempt at your best mark. Now the three mistakes that kill this faster than anything. Sinking into a deep, slow squat before you jump leaks the spring, so dip quick and shallow instead. Training the spring every single day tears it down instead of building it up, because the cable adapts on rest days, not training days. And soft, cushioned shoes eat the energy before your tendon can store it, so jump in flat shoes or barefoot whenever you can. More muscle walked into this test than you will ever carry. It changed nothing. Your Achilles stiffness decided it today. If the Achilles pinches or zings sharply, stop the set. A tendon warning is not weakness. If you felt that shake, hit like. The next test grades the next system.",
    "section": "YOUR HEIGHT",
    "type": "art"
   },
@@ -362,25 +372,25 @@
    "asset": "ren_sprint.webp",
    "beats": [
     {
-     "at": 3,
+     "at": 6,
      "kind": "chip",
      "pos": "tr",
      "text": "SOFT = FASTEST GAINS"
     },
     {
      "asset": "ren_jump_peak.webp",
-     "at": 8,
+     "at": 11,
      "kind": "swap"
     },
     {
-     "at": 13,
+     "at": 16,
      "kind": "stat",
      "label": "THEN WE RETEST",
      "pos": "br",
      "text": "30 DAYS"
     },
     {
-     "at": 18,
+     "at": 32,
      "kind": "fact",
      "lines": [
       "Under 35: soft, not stuck.",
@@ -390,7 +400,7 @@
      "title": "YOUR VERDICT"
     },
     {
-     "at": 23,
+     "at": 37,
      "kind": "mark",
      "ok": true,
      "pos": "br",
@@ -400,7 +410,7 @@
    "check": 3,
    "lead_pause": 1.2,
    "music": "calm",
-   "narration": "So, your number. Under thirty-five centimeters: your spring is soft and untrained, and honestly, that is the best news on this list, because soft springs improve the fastest in the first month. Thirty-five to fifty: the spring is building, and one focused month of work will show up clearly on that wall. Over fifty: your spring is wired, and your job now is to protect it and add strength slowly on top of it. Whatever your number is, put it in the comments. Just the number, nothing else. In thirty days we run this exact test again, same wall, same two marks, and the wall will tell us both what your spring really did.",
+   "narration": "Remember it. But first, the part that changes the whole grade. So, your number. Under thirty-five centimeters: your spring is soft and untrained, and honestly, that is the best news on this list, because soft springs improve the fastest in the first month. Thirty-five to fifty: the spring is building, and one focused month of work will show up clearly on that wall. Over fifty: your spring is wired, and your job now is to protect it and add strength slowly on top of it. Wherever your number landed, here is your starting move. Under 35 cm: start with Pogo hops, short and clean, three days a week. Above it: Pogo hops at full quality, and chase the next band. Post the pair at retest: today's number, day-30 number. Whatever your number is, put it in the comments. Just the number, nothing else. In thirty days we run this exact test again, same wall, same two marks, and the wall will tell us both what your spring really did.",
    "section": "YOUR HEIGHT",
    "type": "art"
   },
