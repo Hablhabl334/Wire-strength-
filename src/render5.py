@@ -222,6 +222,70 @@ def current_swap(beats, j, default_asset):
             asset = b.get("asset", asset)
     return asset
 
+# ---------- versus plates IN the video (2026-11-29) ----------
+# The comparison the model channel SHOWS in frame: the fat guy at
+# maximum effort next to Ren at ease. Versus plates used to feed
+# thumbnails only - _POOL_ROLES excludes role "versus" from the
+# semantic pool, so the in-video comparison was narration + bars and
+# the big guy never appeared (ep 8 pilot defect). Now, when a bars
+# (comparison) beat fires in a MIDDLE section, the main picture swaps
+# to the episode's versus plate for exactly the beat's visible window
+# (until two newer non-swap beats push the bars out of the visible
+# pair - the same rule draw_beats uses), then the semantic picture
+# resumes. Deterministic, code only; the plate obeys the same
+# cross-episode ban as every picture (recent -> no swap).
+def _episode_family(script):
+    """The episode's exercise family: the most common manifest family
+    among its scene pictures (anatomy/versus excluded), the thumbnail
+    picture counting double - it is the episode's emblem."""
+    man = _manifest()
+    counts = Counter()
+    for sc in script.get("scenes", []):
+        fam = man.get(sc.get("asset"), {}).get("family")
+        if fam and fam not in ("anatomy", "versus"):
+            counts[fam] += 1
+    tfam = man.get(script.get("thumb", {}).get("asset"), {}).get("family")
+    if tfam and tfam not in ("anatomy", "versus"):
+        counts[tfam] += 2
+    return counts.most_common(1)[0][0] if counts else None
+
+def _versus_plate(script):
+    """The versus plate naming the episode's family
+    (big_vs_lean_<family>.webp), via the manifest, or None."""
+    fam = _episode_family(script)
+    if not fam:
+        return None
+    for f, im in _manifest().items():
+        if im.get("role") == "versus" and f"_{fam}" in f:
+            return f
+    return None
+
+def _versus_windows(script, scene, beats):
+    """[(start_phrase, end_phrase_or_None, plate)] for this scene's
+    bars beats. Empty unless the scene sits in a middle section (not
+    the episode's first or last section), a versus plate exists for
+    the family, and the plate is fresh (not in the recent window)."""
+    secs = []
+    for sc in script.get("scenes", []):
+        s = sc.get("section")
+        if s and s not in secs:
+            secs.append(s)
+    if len(secs) < 3 or scene.get("section") not in secs[1:-1]:
+        return []
+    plate = _versus_plate(script)
+    if not plate or plate in _RECENT:
+        return []
+    nons = sorted(b.get("at", 0) for b in beats if b.get("kind") != "swap")
+    out = []
+    for b in beats:
+        if b.get("kind") != "bars":
+            continue
+        at = b.get("at", 0)
+        later = [a for a in nons if a > at]
+        end = later[1] if len(later) >= 2 else None  # None = scene end
+        out.append((at, end, plate))
+    return out
+
 # ---------- episode art rotation ----------
 # Bank scripts lean on a few favourite plates per episode (median 3 distinct
 # images). The first use of any picture is the author's choice and stays;
@@ -230,6 +294,7 @@ def current_swap(beats, j, default_asset):
 # preferring the same family. Deterministic: manifest order breaks ties.
 _MANIFEST = None
 _USED = Counter()
+_EP_FAMILY = None   # the episode's own exercise family (set per render)
 _RECENT = set()   # pictures used by the last few episodes (from state.json)
 LAST_USED = []    # pictures this episode used (main.py records them)
 LAST_CHAPTERS = []  # [(start_sec, section)] on the real assembled timeline
@@ -449,6 +514,19 @@ def _manifest():
         _MANIFEST = {im["file"]: im for im in m["images"]}
     return _MANIFEST
 
+def _intra_repeat(f):
+    """FIX 3 (owner, 2026-11-29): repeats inside one video are banned
+    OUTSIDE the episode's own exercise family - ep 8's pilot matched
+    the same grip closeup in two different scenes for two different
+    lines. Own-family pictures may cycle naturally (a plank block
+    reuses plank pictures); every other file, once it has been a main
+    picture this render, must not be selected again."""
+    return _USED[f] >= 1 and _manifest().get(f, {}).get("family") != _EP_FAMILY
+
+def _log_intra_fallback(f):
+    print(f"INTRA-REPEAT FALLBACK (thin pool): {f} already used "
+          f"x{_USED[f]} this episode - no fresh alternative exists")
+
 def _widen_pick(context, fam, exclude):
     """Last-resort widening (mirrors the _auto_pick fix, 2026-11-27;
     extended to _rotate 2026-11-28 after the ep 7 v6.3 proof leaked
@@ -469,6 +547,8 @@ def _widen_pick(context, fam, exclude):
                              1 if man[f].get("role") == "anatomy" else 0,
                              -(_score(f, context) if context else 0),
                              order[f]))
+    if _intra_repeat(pool[0]):
+        _log_intra_fallback(pool[0])
     return pool[0]
 
 def _rotate(asset, context=None):
@@ -494,11 +574,14 @@ def _rotate(asset, context=None):
             cands = [f for f, im in man.items()
                      if pred(im) and f != asset and f not in _RECENT and _USED[f] < 2]
             if cands:
-                cands.sort(key=lambda f: (-((_score(f, context) if context else 0)),
+                cands.sort(key=lambda f: ((1 if _intra_repeat(f) else 0),
+                                          -((_score(f, context) if context else 0)),
                                           _USED[f],
                                           0 if man[f].get("family") == fam else 1,
                                           order[f]))
                 pick = cands[0]
+                if _intra_repeat(pick):
+                    _log_intra_fallback(pick)
                 _USED[pick] += 1
                 print(f"art rotation (recent): {asset} -> {pick}")
                 return pick
@@ -512,6 +595,11 @@ def _rotate(asset, context=None):
     role, fam = man[asset].get("role"), man[asset].get("family")
     order = {f: i for i, f in enumerate(man)}
     cands = [f for f, im in man.items() if im.get("role") == role and f != asset]
+    # FIX 3: a non-family picture already shown this episode is not a
+    # rotation target while any clean candidate exists.
+    clean = [f for f in cands if not _intra_repeat(f)]
+    if clean:
+        cands = clean
     fresh = [f for f in cands if _USED[f] < 2]
     if fresh:
         cands = fresh
@@ -537,6 +625,8 @@ def _rotate(asset, context=None):
     cands.sort(key=lambda f: (-((_score(f, context) if context else 0) - (2 if f in _RECENT else 0)),
                               _USED[f], 0 if man[f].get("family") == fam else 1, order[f]))
     pick = cands[0]
+    if _intra_repeat(pick):
+        _log_intra_fallback(pick)
     _USED[pick] += 1
     print(f"art rotation: {asset} already used -> {pick}")
     return pick
@@ -593,6 +683,8 @@ def _base_resolve(asset, context=None):
                                       0 if man[f].get("family") == fam else 1,
                                       order[f]))
             pick = cands[0]
+            if _intra_repeat(pick):
+                _log_intra_fallback(pick)
             _USED[pick] += 1
             print(f"base obey-recent: {asset} -> {pick}")
             return pick
@@ -607,6 +699,8 @@ def _base_resolve(asset, context=None):
             fams.sort(key=lambda f: (-(_score(f, context) if context else 0),
                                      _USED[f], order[f]))
             pick = fams[0]
+            if _intra_repeat(pick):
+                _log_intra_fallback(pick)
             _USED[pick] += 1
             print(f"base obey-recent (family): {asset} -> {pick}")
             return pick
@@ -624,6 +718,11 @@ def _auto_pick(cur, shown):
              if im.get("role") == role and f != cur and f not in shown]
     if not cands:
         return None
+    # FIX 3: auto-refresh never re-selects a non-family picture that
+    # already played this episode while a clean candidate exists.
+    clean = [f for f in cands if not _intra_repeat(f)]
+    if clean:
+        cands = clean
     nonrecent = [f for f in cands if f not in _RECENT]
     if nonrecent:
         cands = nonrecent
@@ -636,6 +735,9 @@ def _auto_pick(cur, shown):
         wide = [f for f, im in man.items()
                 if im.get("role") in ("still", "closeup", "cycle", "anatomy")
                 and f != cur and f not in shown and f not in _RECENT]
+        wide_clean = [f for f in wide if not _intra_repeat(f)]
+        if wide_clean:
+            wide = wide_clean
         if wide:
             wide.sort(key=lambda f: (_USED[f],
                                      0 if man[f].get("family") == fam else 1,
@@ -643,6 +745,8 @@ def _auto_pick(cur, shown):
                                      order[f]))
             return wide[0]
     cands.sort(key=lambda f: (1 if f in _RECENT else 0, _USED[f], 0 if man[f].get("family") == fam else 1, order[f]))
+    if _intra_repeat(cands[0]):
+        _log_intra_fallback(cands[0])
     return cands[0]
 
 # ---------- semantic picture matching ----------
@@ -746,7 +850,10 @@ def _match_in_pool(pool, tagset, exclude, context=None):
         return (-eff(f), -(_score(f, context) if context else 0),
                 0 if man[f].get("family") == cur_fam else 1, _USED[f], order[f])
     unseen = sorted((f for f in pool if _USED[f] == 0), key=key)
-    seen = sorted((f for f in pool if 0 < _USED[f] < 2), key=key)
+    # FIX 3: an already-shown picture may return only when it belongs
+    # to the episode's own family; a non-family repeat is not a
+    # candidate at all (the pinch-hold case).
+    seen = sorted((f for f in pool if 0 < _USED[f] < 2 and not _intra_repeat(f)), key=key)
     if unseen and eff(unseen[0]) >= 2:
         return unseen[0], eff(unseen[0])
     if seen and eff(seen[0]) >= 2 and (not unseen or eff(seen[0]) >= eff(unseen[0]) + 2):
@@ -771,7 +878,18 @@ def _best_match(tagset, exclude, context=None):
     fresh = [f for f in pool if f not in _RECENT]
     if fresh:
         return _match_in_pool(fresh, tagset, exclude, context)
-    return _match_in_pool(pool, tagset, exclude, context)
+    pick, sc_ = _match_in_pool(pool, tagset, exclude, context)
+    if pick is None:
+        # FIX 3 fallback: the pool is exhausted under the intra-video
+        # ban - take the least-used picture in the pool and SAY SO
+        # loudly (a thin family is a finding, not a silent repeat).
+        order = {f: i for i, f in enumerate(man)}
+        pick = min(pool, key=lambda f: (_USED[f], order[f]))
+        _log_intra_fallback(pick)
+        return pick, _score(pick, tagset)
+    if _intra_repeat(pick):
+        _log_intra_fallback(pick)
+    return pick, sc_
 
 def _prev_opener():
     if _EP_NUM <= 1:
@@ -941,6 +1059,14 @@ def draw_beats(fr, beats, j, scene_idx=None, tt=None, bounds=None):
     d = ImageDraw.Draw(layer, "RGBA")
     probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
     visible = [b for b in beats if b.get("kind") != "swap" and j >= b.get("at", 0)][-2:]
+    # DEFECT FIX (2026-11-29, ep 8 pilot): a bars card and a fact card
+    # in the same visible pair stack on the same corner and bury each
+    # other's text (proof frames at ~5:18: SIZE VS SYSTEM drawn over
+    # ANTI-MOVEMENT). Like focus rings, bars YIELD to a fact card:
+    # while the fact card is on screen the bars wait, and they surface
+    # as soon as the fact card rotates out of the visible pair.
+    if any(b.get("kind") == "fact" for b in visible):
+        visible = [b for b in visible if b.get("kind") != "bars"]
     for b in visible:
         kind = b["kind"]; pos = b.get("pos", "tr")
         age = (tt - bounds[b.get("at", 0)]) if (tt is not None and bounds is not None) else None
@@ -1359,6 +1485,7 @@ def narrated_frames(script, scene, tmp, idx, tag=None, scene_idx=None):
     beats = list(scene.get("beats", []))
     resolved = {}
     pre = {}
+    vwindows, vplate = [], None
     if not is_card:
         opener = scene["asset"]
         scene_tags = _text_tags(scene["narration"])
@@ -1470,7 +1597,27 @@ def narrated_frames(script, scene, tmp, idx, tag=None, scene_idx=None):
                 _sim = Image.open(os.path.join(ROOT, "assets", resolved[b["asset"]]))
                 sizes[resolved[b["asset"]]] = _sim.size
                 swap_cache[b["asset"]] = fit_cover(_sim.convert("RGB"), W, H)
+        # Versus plates in the video (2026-11-29): at a middle-section
+        # comparison beat, the big guy comes ON SCREEN for the beat's
+        # visible window; the semantic picture resumes after it.
+        vwindows = _versus_windows(script, scene, beats)
+        if vwindows:
+            vplate = vwindows[0][2]
+            resolved[vplate] = vplate
+            _vim = Image.open(os.path.join(ROOT, "assets", vplate))
+            sizes[vplate] = _vim.size
+            swap_cache[vplate] = fit_cover(_vim.convert("RGB"), W, H)
+            for _vs, _ve, _vp in vwindows:
+                _USED[vplate] += 1
+                print(f"versus in-video scene {idx}: {vplate} "
+                      f"phrases {_vs}..{_ve if _ve is not None else 'end'}")
         focus = _focus_plan(phrase_tags, beats, scene, resolved, sizes, bounds)
+        if vwindows:
+            # No focus ring on the versus plate: its anchors belong to
+            # the picture it replaces.
+            focus = {j_: v for j_, v in focus.items()
+                     if not any(s_ <= j_ and (e_ is None or j_ < e_)
+                                for s_, e_, _p in vwindows)}
     # GAP 4 layout: on a bignum card WITH a parsed scale, the step-chart
     # owns the bottom of the frame, so the phrase strip moves to the
     # card's empty top band instead of crossing the steps - and any
@@ -1507,6 +1654,9 @@ def narrated_frames(script, scene, tmp, idx, tag=None, scene_idx=None):
             # smeared mid-frame bridges the two pictures; the full
             # multi-frame slide happens between segments, at assembly.
             cur = current_swap(beats, j, scene["asset"])
+            if vplate and any(s_ <= j and (e_ is None or j < e_)
+                               for s_, e_, _p in vwindows):
+                cur = vplate
             img_now = swap_cache.get(cur, base_art)
             if prev_swap_img is not None and cur != prev_swap_key:
                 img_now = _trans_frame(prev_swap_img, img_now, 0.5, slide=70)
@@ -2130,6 +2280,20 @@ def title_image(script):
             hero = hero or sc.get("asset")
     sc0 = script["scenes"][0] if script.get("scenes") else {}
     hero = hero or sc0.get("asset") or (sc0.get("poses") or [None])[0]
+    if hero and hero in _RECENT:
+        # HARD RULE: the title hero obeys the cross-episode ban too
+        # (ep 8's authored hero aired in ep 3) - a fresh still of the
+        # same family, else any fresh still, takes its place.
+        man = _manifest()
+        fam = man.get(hero, {}).get("family")
+        pool = [f for f, im in man.items()
+                if im.get("family") == fam and im.get("role") == "still"
+                and f not in _RECENT] or \
+               [f for f, im in man.items()
+                if im.get("role") == "still" and f not in _RECENT]
+        if pool:
+            print(f"title hero obey-recent: {hero} -> {pool[0]}")
+            hero = pool[0]
     if not word:
         word = (script.get("checklist") or ["THE TEST"])[0]
     im = Image.new("RGB", (W, H), DARK)
@@ -2187,6 +2351,19 @@ def safety_image(script):
     for sc in script.get("scenes", []):
         if sc.get("type") == "timer" and sc.get("asset"):
             hero = sc["asset"]; break
+    if hero and hero in _RECENT:
+        # Same ban as the title hero: the safety card's circled pose
+        # must not repeat a recent episode's picture either.
+        man = _manifest()
+        fam = man.get(hero, {}).get("family")
+        pool = [f for f, im in man.items()
+                if im.get("family") == fam and im.get("role") == "still"
+                and f not in _RECENT] or \
+               [f for f, im in man.items()
+                if im.get("role") == "still" and f not in _RECENT]
+        if pool:
+            print(f"safety hero obey-recent: {hero} -> {pool[0]}")
+            hero = pool[0]
     if hero:
         try:
             pic = Image.open(os.path.join(ROOT, "assets", hero)).convert("RGB")
@@ -2271,6 +2448,33 @@ def _scene0_parts(scene, tmp):
           f"B {total - ends[k - 1] - 0.5:.1f}s (sentence {k}/{len(units)})")
     return [A, B]
 
+def _timer_resolve(sc):
+    """The follow-along timer obeys the cross-episode ban too (owner
+    order, 2026-11-29): render2.timer_segment pastes the scene's
+    authored asset directly, bypassing every ban path - ep 8's timer
+    would have aired ren_plank_hold, ep 3's picture. Mirror of the
+    title-hero rule: if the authored asset is in _RECENT, a fresh
+    still of the same family (else any fresh still) takes its place.
+    The FINAL asset is recorded in _USED either way, so LAST_USED -
+    and therefore state.json's art record - finally sees the timer's
+    picture (it was previously invisible to it)."""
+    asset = sc.get("asset")
+    if not asset:
+        return asset
+    if asset in _RECENT:
+        man = _manifest()
+        fam = man.get(asset, {}).get("family")
+        pool = [f for f, im in man.items()
+                if im.get("family") == fam and im.get("role") == "still"
+                and f not in _RECENT] or \
+               [f for f, im in man.items()
+                if im.get("role") == "still" and f not in _RECENT]
+        if pool:
+            print(f"timer asset obey-recent: {asset} -> {pool[0]}")
+            asset = pool[0]
+    _USED[asset] += 1
+    return asset
+
 def _seg_cached(tmp, tag):
     p = os.path.join(tmp, f"seg{tag}.mp4")
     if os.path.exists(p) and os.path.getsize(p) > 10000:
@@ -2293,6 +2497,9 @@ def _render_scene(script, sc, tmp, idx, tag, scene_idx=None):
         except Exception:
             os.remove(cached)  # truncated by an interrupted run: re-render
     if sc["type"] == "timer":
+        asset = _timer_resolve(sc)
+        if asset and asset != sc.get("asset"):
+            sc = dict(sc, asset=asset)  # copy: the script keeps its authored asset
         seg = timer_segment(script, sc, tmp, idx)
         return seg, "drive", dur(seg)
     if sc["type"] == "anim":
@@ -2416,7 +2623,7 @@ def _assemble_body(segs, kinds, marks, tmp, out):
          "-c:v", "libx264", "-c:a", "aac", out])
 
 def render5(script_path, out_path):
-    global _EP_NUM, LAST_CHAPTERS
+    global _EP_NUM, LAST_CHAPTERS, _EP_FAMILY
     # Timer segments are drawn inside render2.timer_segment, which pastes
     # render2.hud; point that call at a transparent overlay (v6.3.2
     # furniture simplification) - the timer keeps its own dial, label
@@ -2425,6 +2632,9 @@ def render5(script_path, out_path):
     _r2.hud = _hud_none
     script = json.load(open(script_path))
     _pick_citation(script)
+    # FIX 3: the episode's own exercise family is exempt from the
+    # intra-video no-repeat ban; every selection path reads it here.
+    _EP_FAMILY = _episode_family(script)
     _USED.clear()
     _FLASH_SEEN.clear()
     LAST_CHAPTERS = []
