@@ -149,6 +149,20 @@ def build_hashtags(meta):
         if h and h.lower() not in seen:
             seen.add(h.lower())
             out.append(h)
+    # Identity-first (owner order 2026-11-29): YouTube displays only the
+    # FIRST 3 hashtags above the title, so positions 2-3 are reserved for
+    # the niche + identity anchors whenever they are present in the pool:
+    # [episode test, #Calisthenics, #SkinnyGuy, ...rest in pool order].
+    anchors = ["#calisthenics", "#skinnyguy"]
+    picked = []
+    for a in anchors:
+        for h in out:
+            if h.lower() == a:
+                picked.append(h)
+                break
+    if out and picked:
+        rest = [h for h in out[1:] if h not in picked]
+        out = out[:1] + picked + rest
     return out[:MAX_HASHTAGS]
 
 
