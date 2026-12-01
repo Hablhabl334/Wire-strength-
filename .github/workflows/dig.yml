@@ -1,0 +1,27 @@
+name: dig-broadcasts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull broadcast records from the YouTube API
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python3 dig_broadcasts.py
+      - name: Save results to the repo
+        run: |
+          git config user.name "dig-bot"
+          git config user.email "dig-bot@users.noreply.github.com"
+          git add dig_results.json
+          git commit -m "dig results: broadcast liveStreamingDetails pull" || echo "nothing to commit"
+          git push
