@@ -1,0 +1,17 @@
+{
+ "liveBroadcasts_status": 403,
+ "liveBroadcasts": {
+  "error": {
+   "code": 403,
+   "message": "The user is not enabled for live streaming.",
+   "errors": [
+    {
+     "message": "The user is not enabled for live streaming.",
+     "domain": "youtube.liveBroadcast",
+     "reason": "liveStreamingNotEnabled",
+     "extendedHelp": "https://www.youtube.com/features"
+    }
+   ]
+  }
+ }
+}
