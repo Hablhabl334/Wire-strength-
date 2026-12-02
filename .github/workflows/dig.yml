@@ -17,12 +17,12 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: |
-          python3 dig_broadcasts3.py
-          ls -la dig_results3.json
+          python3 dig_broadcasts4.py
+          ls -la dig_results4.json
       - name: Commit results
         run: |
           git config user.email "dig@local"
           git config user.name "dig"
-          git add dig_results3.json
+          git add dig_results4.json
           git commit -m "dig results 3" || echo "nothing to commit"
           git push
